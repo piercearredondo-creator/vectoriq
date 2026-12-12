@@ -112,6 +112,7 @@ function openDistrict(ubigeo) {
 }
 
 function renderAll() {
+  renderHeaderMeta();
   renderKpis();
   renderTable();
   mapRenderer.render({
@@ -130,28 +131,66 @@ function renderAll() {
   }
 }
 
+function renderHeaderMeta() {
+  const model = state.meta?.modelo_version || 'ensemble-int16-leaves-1';
+  const count = state.distritos.length || 44;
+  setText('meta-model-badge', `Modelo ML · ${model} (${count} distritos)`);
+  const origin = state.meta?.origin_week_start || '2026-12-06';
+  setText('meta-updated-label', `Corte base: ${origin} · Horizonte +${state.horizon} sem`);
+}
+
 function renderKpis() {
   let altoCount = 0;
+  let medioCount = 0;
+  let bajoCount = 0;
   let floodCount = 0;
-  let totalReports = 0;
-  let processedReports = 0;
+  let totalCases = 0;
+  let peakDistrict = null;
+  let peakRate = -1;
 
   for (const d of state.distritos) {
-    if (getHorizonForecast(d, state.horizon).nivel === 'alto') altoCount += 1;
+    const f = getHorizonForecast(d, state.horizon);
+    if (f.nivel === 'alto') altoCount += 1;
+    else if (f.nivel === 'medio') medioCount += 1;
+    else bajoCount += 1;
+
     if (d.alerta_inundacion) floodCount += 1;
-    totalReports += d.reportes?.total || 0;
-    processedReports += d.reportes?.procesados || 0;
+    totalCases += Number(f.q50 || 0);
+    const rate = Number(f.tasa_q50 || 0);
+    if (rate > peakRate) {
+      peakRate = rate;
+      peakDistrict = d;
+    }
   }
 
   const confirmedClips = state.cuadrantes.reduce((s, q) => s + q.count, 0);
-  const pct = totalReports ? Math.round((processedReports / totalReports) * 100) : 0;
 
   setText('kpi-red-count', altoCount);
-  setText('kpi-flood-count', floodCount);
+  setText('kpi-levels-breakdown', `Alto: ${altoCount} · Medio: ${medioCount} · Bajo: ${bajoCount}`);
+
+  setText('kpi-cases-title', `Casos estimados (+${state.horizon} sem)`);
+  setText('kpi-cases-total', Math.round(totalCases).toLocaleString('es-PE'));
+  setText('kpi-flood-summary', `${floodCount} distritos con alerta por lluvias`);
+
   setText('kpi-quadrants-count', state.cuadrantes.length);
   setText('kpi-aedes-clips', `${confirmedClips} detecciones Aedes confirmadas`);
-  setText('kpi-reports-count', totalReports);
-  setText('kpi-reports-pct', `${pct}%`);
+
+  setText('kpi-peak-rate', peakRate >= 0 ? `${peakRate.toFixed(1)} /100k` : '--');
+  setText('kpi-peak-district', peakDistrict ? `${peakDistrict.nombre} · ver detalle →` : '--');
+  const peakCard = document.getElementById('kpi-peak-card');
+  if (peakCard && peakDistrict) {
+    peakCard.onclick = () => openDistrict(peakDistrict.ubigeo);
+  }
+}
+
+function trendBadge(d) {
+  const h1 = getHorizonForecast(d, 1).q50 || 0;
+  const h4 = getHorizonForecast(d, 4).q50 || 0;
+  const diff = h4 - h1;
+  const pct = h1 > 0 ? (diff / h1) * 100 : 0;
+  if (pct > 5) return `<span class="text-error font-bold" title="Sube hacia +4 sem (${Math.round(h1)} → ${Math.round(h4)})">↑ +${Math.round(pct)}%</span>`;
+  if (pct < -5) return `<span class="text-emerald-600 font-bold" title="Baja hacia +4 sem (${Math.round(h1)} → ${Math.round(h4)})">↓ ${Math.round(pct)}%</span>`;
+  return `<span class="text-on-surface-variant" title="Estable hacia +4 sem (${Math.round(h1)} → ${Math.round(h4)})">→ Estable</span>`;
 }
 
 function renderTable() {
@@ -170,19 +209,24 @@ function renderTable() {
     .map((d) => {
       const f = getHorizonForecast(d, state.horizon);
       const meta = SEMAFORO[f.nivel] || SEMAFORO.bajo;
-      const r = d.reportes || {};
       const sel = d.ubigeo === state.selectedUbigeo;
       return `
         <tr data-row-ubigeo="${d.ubigeo}" class="cursor-pointer hover:bg-surface-container/50 transition-colors ${sel ? 'vq-row-selected' : ''}">
-          <td class="py-2.5 px-3 font-medium text-on-surface flex items-center gap-1.5">
-            <span>${d.nombre}</span>
-            ${d.alerta_inundacion ? '<span class="material-symbols-outlined text-[15px] text-rain-blue" title="Alerta por lluvias">water_drop</span>' : ''}
+          <td class="py-2.5 px-3">
+            <div class="font-medium text-on-surface flex items-center gap-1.5">
+              <span>${d.nombre}</span>
+              ${d.alerta_inundacion ? '<span class="material-symbols-outlined text-[15px] text-rain-blue" title="Alerta por lluvias">water_drop</span>' : ''}
+            </div>
+            <div class="text-[10px] text-on-surface-variant">${d.zona || 'Lima'}</div>
           </td>
-          <td class="py-2.5 px-2 text-center"><span class="w-3 h-3 rounded-full ${meta.dotClass} inline-block" title="${meta.label}"></span></td>
-          <td class="py-2.5 px-2 text-center tabular-nums font-semibold text-error">${r.rojo || 0}</td>
-          <td class="py-2.5 px-2 text-center tabular-nums text-on-surface-variant">${r.amarillo || 0}</td>
-          <td class="py-2.5 px-2 text-center tabular-nums text-on-surface-variant">${r.verde || 0}</td>
-          <td class="py-2.5 px-3 text-right tabular-nums font-bold text-on-surface">${r.total || 0}</td>
+          <td class="py-2.5 px-2 text-center">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${meta.badgeClass}">
+              <span class="w-1.5 h-1.5 rounded-full ${meta.dotClass}"></span>${meta.shortLabel}
+            </span>
+          </td>
+          <td class="py-2.5 px-2 text-right tabular-nums font-bold text-on-surface">${Math.round(f.q50 || 0)}</td>
+          <td class="py-2.5 px-2 text-right tabular-nums text-on-surface-variant">${Number(f.tasa_q50 || 0).toFixed(1)}</td>
+          <td class="py-2.5 px-3 text-center text-[11px] tabular-nums">${trendBadge(d)}</td>
         </tr>`;
     })
     .join('');

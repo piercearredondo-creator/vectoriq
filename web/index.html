@@ -80,9 +80,9 @@
   <div class="bg-surface-container-low border-b border-outline-variant/50 px-6 py-3">
     <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center space-x-3">
-        <span class="bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full text-xs">Semana base SE 49</span>
+        <span id="meta-model-badge" class="bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full text-xs">Modelo ML · 44 distritos</span>
         <span class="text-xs text-on-surface-variant flex items-center gap-1">
-          <span class="material-symbols-outlined text-xs">update</span> actualizado el lunes 7 dic
+          <span class="material-symbols-outlined text-xs">update</span> <span id="meta-updated-label">Pronóstico semanal t+1..t+4</span>
         </span>
       </div>
       <div class="flex flex-wrap items-center gap-3">
@@ -126,19 +126,19 @@
           </div>
           <div class="p-2 bg-error-container text-on-error-container rounded-lg"><span class="material-symbols-outlined">warning</span></div>
         </div>
-        <p class="mt-3 pl-2 text-xs text-on-surface-variant">Semáforo en nivel <strong class="text-error">Alto</strong></p>
+        <p id="kpi-levels-breakdown" class="mt-3 pl-2 text-xs text-on-surface-variant">Semáforo en nivel <strong class="text-error">Alto</strong></p>
       </div>
 
       <div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-4 shadow-sm relative overflow-hidden">
         <div class="absolute top-0 left-0 w-1.5 h-full bg-rain-blue"></div>
         <div class="flex justify-between items-start pl-2">
           <div>
-            <p class="text-xs text-on-surface-variant font-medium">Alerta por lluvias</p>
-            <h3 id="kpi-flood-count" class="text-2xl font-bold text-rain-blue mt-1 tabular-nums">--</h3>
+            <p id="kpi-cases-title" class="text-xs text-on-surface-variant font-medium">Casos estimados (+1 sem)</p>
+            <h3 id="kpi-cases-total" class="text-2xl font-bold text-on-surface mt-1 tabular-nums">--</h3>
           </div>
-          <div class="p-2 bg-sky-100 text-rain-blue rounded-lg"><span class="material-symbols-outlined">rainy</span></div>
+          <div class="p-2 bg-sky-100 text-rain-blue rounded-lg"><span class="material-symbols-outlined">monitoring</span></div>
         </div>
-        <p class="mt-3 pl-2 text-xs text-on-surface-variant"><span class="text-rain-blue font-semibold">Activo</span> cuencas Chillón y Rímac</p>
+        <p id="kpi-flood-summary" class="mt-3 pl-2 text-xs text-on-surface-variant">--</p>
       </div>
 
       <div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-4 shadow-sm relative overflow-hidden">
@@ -153,16 +153,16 @@
         <p id="kpi-aedes-clips" class="mt-3 pl-2 text-xs text-rose-700 font-semibold">--</p>
       </div>
 
-      <div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-4 shadow-sm relative overflow-hidden">
+      <div id="kpi-peak-card" class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-4 shadow-sm relative overflow-hidden cursor-pointer hover:border-primary/60 transition-colors" title="Clic para abrir el distrito con mayor tasa estimada">
         <div class="absolute top-0 left-0 w-1.5 h-full bg-primary"></div>
         <div class="flex justify-between items-start pl-2">
           <div>
-            <p class="text-xs text-on-surface-variant font-medium">Reportes ciudadanos</p>
-            <h3 id="kpi-reports-count" class="text-2xl font-bold text-primary mt-1 tabular-nums">--</h3>
+            <p class="text-xs text-on-surface-variant font-medium">Mayor tasa estimada</p>
+            <h3 id="kpi-peak-rate" class="text-2xl font-bold text-primary mt-1 tabular-nums">--</h3>
           </div>
-          <div class="p-2 bg-primary-fixed/30 text-primary rounded-lg"><span class="material-symbols-outlined">forum</span></div>
+          <div class="p-2 bg-primary-fixed/30 text-primary rounded-lg"><span class="material-symbols-outlined">trending_up</span></div>
         </div>
-        <p class="mt-3 pl-2 text-xs text-on-surface-variant"><span id="kpi-reports-pct" class="text-primary font-semibold">--</span> procesados y validados</p>
+        <p id="kpi-peak-district" class="mt-3 pl-2 text-xs text-on-surface-variant truncate">--</p>
       </div>
     </section>
 
@@ -172,7 +172,7 @@
       <div class="lg:col-span-7 bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-5 shadow-sm flex flex-col h-[640px]">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
           <div>
-            <h2 class="text-lg font-semibold text-on-surface">Mapa Epidemiológico de Lima Metropolitana</h2>
+            <h2 class="text-lg font-semibold text-on-surface">Mapa Epidemiológico · Lima Metropolitana y Ventanilla</h2>
             <p class="text-xs text-on-surface-variant">Semáforo por distrito y cuadrantes de Aedes confirmado</p>
           </div>
           <div class="flex items-center space-x-3 text-[11px] font-medium">
@@ -217,11 +217,10 @@
             <thead class="bg-surface-container sticky top-0 z-10 text-[11px] text-on-surface-variant uppercase tracking-wider font-semibold">
               <tr>
                 <th class="py-3 px-3">Distrito</th>
-                <th class="py-3 px-2 text-center">Estado</th>
-                <th class="py-3 px-2 text-center text-error">Rojo</th>
-                <th class="py-3 px-2 text-center text-amber-600">Amarillo</th>
-                <th class="py-3 px-2 text-center text-emerald-600">Verde</th>
-                <th class="py-3 px-3 text-right">Total</th>
+                <th class="py-3 px-2 text-center">Nivel</th>
+                <th class="py-3 px-2 text-right">Casos est.</th>
+                <th class="py-3 px-2 text-right">Tasa /100k</th>
+                <th class="py-3 px-3 text-center">Tend. 4s</th>
               </tr>
             </thead>
             <tbody id="priority-table-body" class="divide-y divide-outline-variant/20 text-xs"></tbody>

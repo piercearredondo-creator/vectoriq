@@ -60,10 +60,12 @@ export class DistrictDetailPanel {
       </section>`
       : '';
 
+    const maxQ50 = Math.max(1, ...distrito.horizontes.map((x) => Number(x.q50 || 0)));
     const horizonCards = distrito.horizontes
       .map((hItem) => {
         const hm = SEMAFORO[hItem.nivel] || SEMAFORO.bajo;
         const active = hItem.h === horizon;
+        const barPct = Math.max(8, Math.round((Number(hItem.q50 || 0) / maxQ50) * 100));
         return `
           <button type="button" data-panel-horizon="${hItem.h}" class="text-left p-2.5 rounded-xl border transition-all ${active ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-outline-variant bg-surface hover:bg-surface-container'}">
             <div class="flex items-center justify-between">
@@ -71,29 +73,34 @@ export class DistrictDetailPanel {
               <span class="w-2.5 h-2.5 rounded-full ${hm.dotClass}"></span>
             </div>
             <div class="text-base font-bold text-on-background tabular-nums mt-1">${hItem.q50} <span class="text-[10px] font-normal text-on-surface-variant">casos</span></div>
-            <div class="text-[10px] text-on-surface-variant tabular-nums">Q10–Q90: ${hItem.q10}–${hItem.q90}</div>
+            <div class="text-[10px] text-on-surface-variant tabular-nums">Tasa: ${Number(hItem.tasa_q50 || 0).toFixed(1)}/100k</div>
+            <div class="w-full bg-surface-container h-1.5 rounded-full overflow-hidden mt-1.5">
+              <div class="${hm.dotClass} h-full rounded-full" style="width:${barPct}%"></div>
+            </div>
           </button>`;
       })
       .join('');
 
-    const totalRep = Math.max(1, distrito.reportes?.total || 0);
+    const totalRep = distrito.reportes?.total || 0;
     const porRec = distrito.reportes?.por_recipiente || {};
-    const topBars = RECIPIENTES_META.slice(0, 5)
-      .map((item) => {
-        const c = porRec[item.key] || 0;
-        const pct = Math.round((c / totalRep) * 100);
-        return `
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs font-medium">
-              <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full ${item.colorClass}"></span>${item.label}</span>
-              <span class="text-on-surface-variant tabular-nums">${c} reportes (${pct}%)</span>
-            </div>
-            <div class="w-full bg-surface-container h-2.5 rounded-full overflow-hidden">
-              <div class="${item.colorClass} h-full rounded-full" style="width:${pct}%"></div>
-            </div>
-          </div>`;
-      })
-      .join('');
+    const topBars = totalRep > 0
+      ? RECIPIENTES_META.slice(0, 5)
+          .map((item) => {
+            const c = porRec[item.key] || 0;
+            const pct = Math.round((c / totalRep) * 100);
+            return `
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs font-medium">
+                  <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full ${item.colorClass}"></span>${item.label}</span>
+                  <span class="text-on-surface-variant tabular-nums">${c} reportes (${pct}%)</span>
+                </div>
+                <div class="w-full bg-surface-container h-2.5 rounded-full overflow-hidden">
+                  <div class="${item.colorClass} h-full rounded-full" style="width:${pct}%"></div>
+                </div>
+              </div>`;
+          })
+          .join('')
+      : '<p class="text-xs text-on-surface-variant">Sin reportes ciudadanos registrados aún en este distrito.</p>';
 
     const quadRows = distQuads.length
       ? distQuads
@@ -127,7 +134,7 @@ export class DistrictDetailPanel {
         <div class="flex items-end justify-between gap-3">
           <div>
             <h2 class="text-xl font-bold text-on-background">${distrito.nombre}</h2>
-            <p class="text-xs text-on-surface-variant">Población estimada: ${distrito.poblacion.toLocaleString('es-PE')} hab.</p>
+            <p class="text-xs text-on-surface-variant">${distrito.poblacion ? `Población estimada: ${distrito.poblacion.toLocaleString('es-PE')} hab.` : 'Cobertura: modelo semanal 2026'}</p>
           </div>
           <div class="text-right">
             <span class="text-[11px] text-on-surface-variant block">Esperados (+${horizon} sem)</span>
