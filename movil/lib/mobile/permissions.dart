@@ -8,7 +8,7 @@ import '../shared/data.dart';
 import '../shared/design.dart';
 import 'community.dart';
 
-enum MobilePermission { location, camera, microphone }
+enum MobilePermission { location, camera, microphone, notifications }
 
 enum PermissionState {
   denied,

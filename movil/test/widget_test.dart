@@ -51,6 +51,22 @@ void main() {
     );
   });
 
+  test('Una semana fuera de rango se omite sin descartar el pronóstico', () {
+    final forecast = DistrictForecast.parse('150132', {
+      'ubigeo': '150132',
+      'nivel': 'rojo',
+      'casos': 201,
+      'tasa_100k': 15.45,
+      'anio': 2026,
+      'semana': 622,
+      'actualizado': '2026-12-12T21:21:44.807041+00:00',
+    });
+    expect(forecast?.level, ForecastLevel.red);
+    expect(forecast?.cases, 201);
+    expect(forecast?.rate, 15.45);
+    expect(forecast?.week, isNull);
+  });
+
   testWidgets('La guía móvil sigue disponible sin conexión', (tester) async {
     final temp = Directory.systemTemp.createTempSync('vectoriq-test-');
     final box = (await tester.runAsync(

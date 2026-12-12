@@ -35,6 +35,8 @@ Inicio y Mapa identifican los distritos por UBIGEO. La compilación Android usa 
 
 En **Revisar → Escuchar zumbido**, la grabación WAV dura cuatro segundos y se mantiene en memoria. El envío utiliza la ruta autenticada del contrato con consentimiento de audio y ubicación, GPS dentro de Lima y el modelo habilitado. La demostración permite consultar los cuatro estados sin enviar información.
 
+En Android, inicia la grabación con VectorIQ visible. Cuando aparezca **Grabando**, puedes minimizar la aplicación mientras se completa la muestra. Para obtener el botón **Cancelar** en el panel de Android, habilita el aviso de grabación en la misma pantalla. El servicio de micrófono termina con la captura o al cancelarla.
+
 ## Pruebas
 
 ```powershell

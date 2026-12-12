@@ -40,7 +40,8 @@ class DistrictForecast {
 
   final String ubigeo;
   final ForecastLevel level;
-  final int cases, year, week;
+  final int cases, year;
+  final int? week;
   final double rate;
   final DateTime updated;
   final bool floodAlert;
@@ -64,10 +65,7 @@ class DistrictForecast {
         rate is! num ||
         !rate.isFinite ||
         rate < 0 ||
-        year is! int ||
-        week is! int ||
-        week < 1 ||
-        week > 53) {
+        year is! int) {
       return null;
     }
     return DistrictForecast(
@@ -76,7 +74,7 @@ class DistrictForecast {
       cases: cases,
       rate: rate.toDouble(),
       year: year,
-      week: week,
+      week: week is int && week >= 1 && week <= 53 ? week : null,
       updated: updated,
       floodAlert: data['alerta_inundacion'] == true,
     );

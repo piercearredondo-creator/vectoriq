@@ -405,7 +405,9 @@ class ForecastCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Riesgo de dengue · SE ${forecast.week}',
+            forecast.week == null
+                ? 'Riesgo de dengue'
+                : 'Riesgo de dengue · SE ${forecast.week}',
             style: mobileTitle(context, 18),
           ),
           const SizedBox(height: 12),
@@ -442,7 +444,9 @@ class ForecastCard extends StatelessWidget {
                       style: mobileBody(context, 12),
                     ),
                     Text(
-                      'Semana ${forecast.week} de ${forecast.year}',
+                      forecast.week == null
+                          ? 'Pronóstico de ${forecast.year}'
+                          : 'Semana ${forecast.week} de ${forecast.year}',
                       style: mobileBody(context, 12),
                     ),
                   ],
@@ -492,7 +496,7 @@ class _UnavailableForecastSeries extends StatelessWidget {
         Text('Tendencia y próximas semanas', style: mobileTitle(context, 16)),
         const SizedBox(height: 6),
         Text(
-          'La fuente disponible informa una sola semana por distrito.',
+          'Esta pantalla muestra el último corte publicado del distrito.',
           style: mobileBody(context, 12),
         ),
       ],

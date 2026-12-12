@@ -2,6 +2,7 @@ package com.example.vector_iq
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -10,17 +11,17 @@ class MainActivity : FlutterActivity() {
     private enum class Access(val permissions: Array<String>) {
         CAMERA(arrayOf(Manifest.permission.CAMERA)),
         LOCATION(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
-        MICROPHONE(arrayOf(Manifest.permission.RECORD_AUDIO))
+        MICROPHONE(arrayOf(Manifest.permission.RECORD_AUDIO)),
+        NOTIFICATIONS(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
     }
 
     private var pending: Pair<Access, MethodChannel.Result>? = null
     private var visible = false
-    private val acousticRecorder by lazy { AcousticRecorder(this) { visible } }
     private val permissionHistory by lazy { getSharedPreferences("permission_history", MODE_PRIVATE) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        acousticRecorder.register(flutterEngine.dartExecutor.binaryMessenger)
+        AcousticRecorder.register(this, flutterEngine.dartExecutor.binaryMessenger) { visible }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vectoriq/config")
             .setMethodCallHandler { call, result ->
                 if (call.method == "firebaseConfigured") {
@@ -35,6 +36,7 @@ class MainActivity : FlutterActivity() {
                     "camera" -> Access.CAMERA
                     "location" -> Access.LOCATION
                     "microphone" -> Access.MICROPHONE
+                    "notifications" -> Access.NOTIFICATIONS
                     else -> null
                 }
                 when {
@@ -62,11 +64,13 @@ class MainActivity : FlutterActivity() {
 
     override fun onPause() {
         visible = false
-        acousticRecorder.cancel()
         super.onPause()
     }
 
     private fun status(access: Access): String {
+        if (access == Access.NOTIFICATIONS && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return "granted"
+        }
         if (checkSelfPermission(access.permissions.first()) == PackageManager.PERMISSION_GRANTED) {
             clearBlock(access)
             return "granted"

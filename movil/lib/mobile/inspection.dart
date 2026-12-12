@@ -224,6 +224,24 @@ class _InspectionCameraState extends State<InspectionCamera>
     }
   }
 
+  Future<void> _listen() async {
+    final activeCamera = camera;
+    if (activeCamera != null) {
+      setState(() {
+        wantsCamera = false;
+        waiting = true;
+        camera = null;
+        flash = false;
+      });
+      try {
+        await activeCamera.dispose();
+      } finally {
+        if (mounted) setState(() => waiting = false);
+      }
+    }
+    if (mounted) await context.push('/revisar/zumbido');
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -319,14 +337,11 @@ class _InspectionCameraState extends State<InspectionCamera>
                       ),
                       child: const Text('Administrar permisos'),
                     ),
-                  if (controller == null)
-                    FilledButton.tonalIcon(
-                      onPressed: processing || waiting
-                          ? null
-                          : () => context.push('/revisar/zumbido'),
-                      icon: const Icon(Icons.mic_none),
-                      label: const Text('Escuchar zumbido'),
-                    ),
+                  FilledButton.tonalIcon(
+                    onPressed: processing || waiting ? null : _listen,
+                    icon: const Icon(Icons.mic_none),
+                    label: const Text('Escuchar zumbido'),
+                  ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [

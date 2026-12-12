@@ -191,6 +191,7 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
   bool? audioConsentForUpload;
   bool locationConsent = false;
   bool showSettings = false;
+  bool recording = false;
   String? progress, error, localNotice;
   AcousticResult? result;
   http.Client? client;
@@ -303,9 +304,13 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
         }
       }
 
-      setState(() => progress = 'Grabando · 4 segundos…');
+      setState(() {
+        recording = true;
+        progress = 'Grabando · 4 segundos…';
+      });
       final bytes = await _microphone.invokeMethod<Uint8List>('record');
       if (!mounted) return;
+      setState(() => recording = false);
       if (bytes == null || bytes.length <= 44) {
         throw const _AcousticFailure('El micrófono no produjo una grabación.');
       }
@@ -345,9 +350,11 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
     } on PlatformException catch (failure) {
       if (mounted) {
         setState(
-          () => error = failure.code == 'cancelled'
-              ? 'La grabación se canceló al salir de la app.'
-              : 'No se pudo grabar. Revisa el permiso de micrófono.',
+          () => error = switch (failure.code) {
+            'cancelled' => 'Grabación cancelada.',
+            'start_failed' => 'Abre VectorIQ para iniciar la grabación.',
+            _ => 'No se pudo grabar. Revisa el permiso de micrófono.',
+          },
         );
       }
     } on TimeoutException {
@@ -364,7 +371,32 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => progress = null);
+      if (mounted) {
+        setState(() {
+          recording = false;
+          progress = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _enableRecordingNotifications() async {
+    try {
+      final permission = await MobilePermissions.request(
+        MobilePermission.notifications,
+      );
+      if (!mounted) return;
+      if (permission == PermissionState.settings) {
+        await Geolocator.openAppSettings();
+        return;
+      }
+      if (permission.allowed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Avisos de grabación habilitados.')),
+        );
+      }
+    } on PlatformException {
+      if (mounted) setState(() => error = 'Revisa los avisos en Ajustes.');
     }
   }
 
@@ -389,7 +421,7 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
               const SizedBox(height: 9),
               Text('Graba el zumbido', style: mobileTitle(context, 22)),
               Text(
-                'Mantén abierta esta pantalla mientras grabas durante cuatro segundos.',
+                'Inicia la grabación aquí. Puedes minimizar la app durante los cuatro segundos. Al terminar, el micrófono se apaga.',
                 style: mobileBody(context),
               ),
               const SizedBox(height: 10),
@@ -461,10 +493,22 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
                 icon: const Icon(Icons.mic),
                 label: const Text('Grabar 4 segundos'),
               ),
+              if (!busy)
+                TextButton(
+                  onPressed: _enableRecordingNotifications,
+                  child: const Text(
+                    'Permitir aviso para cancelar al minimizar',
+                  ),
+                ),
               if (busy) ...[
                 const SizedBox(height: 10),
                 const LinearProgressIndicator(),
                 Text(progress!),
+                if (recording)
+                  TextButton(
+                    onPressed: () => _microphone.invokeMethod<void>('cancel'),
+                    child: const Text('Cancelar grabación'),
+                  ),
               ],
               if (error != null) ...[
                 const SizedBox(height: 8),
