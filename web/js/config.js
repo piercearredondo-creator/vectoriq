@@ -11,7 +11,6 @@ export const VECTORIQ_CONFIG = {
   LOCAL_PATHS: {
     distritos: './data/distritos.json',
     cuadrantesAedes: './data/cuadrantes_aedes.json',
-    limaUbigeoGeo: './data/lima_distritos.geojson', // 42 polígonos INEI (Santa Anita sin forma en la fuente)
   },
 
   FIRESTORE_COLLECTIONS: {

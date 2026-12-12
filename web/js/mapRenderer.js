@@ -33,9 +33,6 @@ export class LimaMapRenderer {
 
     this._addBaseLayer();
 
-    this.map.createPane('ubigeoPane');
-    this.map.getPane('ubigeoPane').style.zIndex = 405;
-
     this.map.createPane('districtsPane');
     this.map.getPane('districtsPane').style.zIndex = 410;
 
@@ -44,15 +41,6 @@ export class LimaMapRenderer {
 
     this.districtsLayer = window.L.layerGroup().addTo(this.map);
     this.quadrantsLayer = window.L.layerGroup().addTo(this.map);
-
-    // Polígonos de los distritos de Lima por ubigeo (INEI). Si no cargan, quedan los pins.
-    fetch(VECTORIQ_CONFIG.LOCAL_PATHS.limaUbigeoGeo)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((geo) => {
-        this.ubigeoGeo = geo;
-        if (this.lastState) this.render(this.lastState);
-      })
-      .catch(() => {});
   }
 
   // Fondo: Google Maps si hay clave en maps-config.js (no se sube a GitHub); si no, OpenStreetMap.
@@ -91,7 +79,6 @@ export class LimaMapRenderer {
   }
 
   render(state) {
-    this.lastState = state;
     if (this.mode === 'leaflet' && this.map) {
       this._renderLeaflet(state);
     } else {
@@ -103,8 +90,6 @@ export class LimaMapRenderer {
     this.districtsLayer.clearLayers();
     this.quadrantsLayer.clearLayers();
     this.markerByUbigeo.clear();
-
-    const withPolygon = this._renderUbigeoPolygons({ distritos, horizon, selectedUbigeo, riskFilter });
 
     for (const d of distritos) {
       const f = getHorizonForecast(d, horizon);
@@ -158,7 +143,7 @@ export class LimaMapRenderer {
       circle.on('click', () => this.onSelectDistrict(d.ubigeo));
       marker.on('click', () => this.onSelectDistrict(d.ubigeo));
 
-      if (!withPolygon.has(d.ubigeo)) circle.addTo(this.districtsLayer);
+      circle.addTo(this.districtsLayer);
       marker.addTo(this.districtsLayer);
       this.markerByUbigeo.set(d.ubigeo, { lat, lng });
     }
@@ -214,42 +199,6 @@ export class LimaMapRenderer {
         dot.addTo(this.quadrantsLayer);
       }
     }
-  }
-
-  // Un polígono por ubigeo, coloreado con el nivel de ese ubigeo; gris si aún no hay dato.
-  _renderUbigeoPolygons({ distritos, horizon, selectedUbigeo, riskFilter }) {
-    const drawn = new Set();
-    if (!this.ubigeoGeo) return drawn;
-    const byUbigeo = new Map(distritos.map((d) => [d.ubigeo, d]));
-
-    for (const feature of this.ubigeoGeo.features || []) {
-      const { ubigeo, nombre } = feature.properties;
-      const d = byUbigeo.get(ubigeo);
-      const f = d ? getHorizonForecast(d, horizon) : null;
-      const meta = f ? SEMAFORO[f.nivel] || SEMAFORO.bajo : null;
-      const hidden = riskFilter && riskFilter !== 'all' && (!f || f.nivel !== riskFilter);
-      const isSelected = ubigeo === selectedUbigeo;
-
-      const layer = window.L.geoJSON(feature, {
-        pane: 'ubigeoPane',
-        style: {
-          color: isSelected ? '#0f766e' : meta && !hidden ? meta.strokeColor : '#94a3b8',
-          weight: isSelected ? 3 : 1,
-          fillColor: meta && !hidden ? meta.fillColor : '#cbd5e1',
-          fillOpacity: meta && !hidden ? (isSelected ? 0.45 : 0.3) : 0.12,
-        },
-      });
-
-      const label = meta ? `${meta.label} · ${f.q50} casos esperados` : 'Sin dato todavía';
-      layer.bindTooltip(
-        `<div class="min-w-[160px]"><p class="font-bold text-xs text-slate-900">${d ? d.nombre : nombre}</p><p class="text-[11px] mt-0.5" style="color:${meta ? meta.color : '#64748b'};">${label}</p><p class="text-[10px] text-slate-400 mt-0.5">Ubigeo ${ubigeo}</p></div>`,
-        { className: 'vq-leaflet-tooltip', sticky: true }
-      );
-      if (d) layer.on('click', () => this.onSelectDistrict(ubigeo));
-      layer.addTo(this.districtsLayer);
-      drawn.add(ubigeo);
-    }
-    return drawn;
   }
 
   focusDistrict(ubigeo) {
