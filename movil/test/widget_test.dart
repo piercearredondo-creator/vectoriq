@@ -1,0 +1,238 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vector_iq/mobile/mobile.dart';
+import 'package:vector_iq/mobile/permissions.dart';
+import 'package:vector_iq/shared/data.dart';
+import 'package:vector_iq/web/dashboard.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('El mapa empaquetado contiene los 43 distritos con geometría', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final data = await container.read(districtsProvider.future);
+    expect(data.map((district) => district.id).toSet(), hasLength(43));
+    expect(data.every((district) => district.polygons.isNotEmpty), isTrue);
+    expect(
+      data.singleWhere((district) => district.id == '150137').name,
+      'Santa Anita',
+    );
+  });
+
+  testWidgets('La guía móvil sigue disponible sin conexión', (tester) async {
+    final temp = Directory.systemTemp.createTempSync('vectoriq-test-');
+    final box = (await tester.runAsync(
+      () =>
+          openReports('vectoriq_test_mobile', directory: temp.path, web: false),
+    ))!;
+    addTearDown(() async {
+      await box.close();
+      await temp.delete(recursive: true);
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          boxProvider.overrideWithValue(box),
+          connection.overrideWith((ref) => Stream.value(false)),
+          districtsProvider.overrideWith((ref) async => const []),
+        ],
+        child: const MobileApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(sampleDistrict), findsOneWidget);
+    final offline = find.text('Sin conexión · todo funciona');
+    await tester.ensureVisible(offline);
+    await tester.pumpAndSettle();
+    await tester.tap(offline);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Lavado de depósitos'), 140);
+    expect(find.text('Lavado de depósitos'), findsOneWidget);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Síntomas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Signos de alarma'), findsOneWidget);
+  });
+
+  testWidgets(
+    'La bienvenida conecta con el inicio, el perfil y las notificaciones',
+    (tester) async {
+      final temp = Directory.systemTemp.createTempSync('vectoriq-welcome-');
+      final box = (await tester.runAsync(
+        () => openReports(
+          'vectoriq_test_welcome',
+          directory: temp.path,
+          web: false,
+        ),
+      ))!;
+      addTearDown(() async {
+        await box.close();
+        await temp.delete(recursive: true);
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            boxProvider.overrideWithValue(box),
+            connection.overrideWith((ref) => Stream.value(true)),
+            districtsProvider.overrideWith((ref) async => const []),
+          ],
+          child: const MobileApp(showWelcome: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Bienvenido a VectorIQ'), findsOneWidget);
+      await tester.tap(find.text('Comenzar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Qué puedes hacer?'), findsOneWidget);
+      await tester.tap(find.text('Siguiente'));
+      await tester.pumpAndSettle();
+      expect(find.text('¡Listo!'), findsOneWidget);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Ir al inicio'));
+        await box.flush();
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Riesgo de dengue (SE 49)'), findsOneWidget);
+      await tester.tap(find.byTooltip('Notificaciones'));
+      await tester.pumpAndSettle();
+      expect(find.text('Alerta en tu distrito'), findsOneWidget);
+      await tester.tap(find.text('Reportes').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Alerta en tu distrito'), findsNothing);
+    },
+  );
+
+  testWidgets('Los permisos son opcionales y se solicitan individualmente', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final temp = Directory.systemTemp.createTempSync('vectoriq-permissions-');
+    final box = (await tester.runAsync(
+      () => openReports(
+        'vectoriq_test_permissions',
+        directory: temp.path,
+        web: false,
+      ),
+    ))!;
+    addTearDown(() async {
+      await box.close();
+      await temp.delete(recursive: true);
+    });
+    final requested = <String>[];
+    var cameraGranted = false;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(MobilePermissions.channel, (call) async {
+      final permission = call.arguments['permission'] as String;
+      if (call.method == 'request') {
+        requested.add(permission);
+        cameraGranted = requested.length == 2;
+      }
+      return permission == 'camera' && cameraGranted ? 'granted' : 'denied';
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(MobilePermissions.channel, null);
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          boxProvider.overrideWithValue(box),
+          connection.overrideWith((ref) => Stream.value(false)),
+          districtsProvider.overrideWith((ref) async => const []),
+        ],
+        child: const MobileApp(showPermissionIntro: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Permisos de VectorIQ'), findsOneWidget);
+    expect(requested, isEmpty);
+    final allowCamera = find.text('Permitir cámara');
+    await tester.ensureVisible(allowCamera);
+    await tester.tap(allowCamera);
+    await tester.pumpAndSettle();
+    expect(find.text('Sin permiso'), findsNWidgets(2));
+    await tester.ensureVisible(allowCamera);
+    await tester.pumpAndSettle();
+    await tester.tap(allowCamera);
+    await tester.pumpAndSettle();
+    expect(find.text('Concedido'), findsOneWidget);
+    expect(requested, ['camera', 'camera']);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Omitir'));
+      await box.flush();
+    });
+    await tester.pumpAndSettle();
+    expect(find.text(sampleDistrict), findsOneWidget);
+    expect(box.get(permissionsIntroSeen), isTrue);
+  });
+
+  testWidgets('La web carga el resumen y navega a sus reportes', (
+    tester,
+  ) async {
+    final temp = Directory.systemTemp.createTempSync('vectoriq-test-');
+    final box = (await tester.runAsync(
+      () => openReports('vectoriq_test_web', directory: temp.path, web: true),
+    ))!;
+    addTearDown(() async {
+      await box.close();
+      await temp.delete(recursive: true);
+    });
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          boxProvider.overrideWithValue(box),
+          districtsProvider.overrideWith((ref) async => ref.read(_fixture)),
+        ],
+        child: const VectorWeb(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Dashboard epidemiológico'), findsOneWidget);
+    await tester.tap(find.text('Reportes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reportes comunitarios'), findsOneWidget);
+    expect(find.text('18 reportes'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('Un recipiente sin agua se clasifica como riesgo bajo', () {
+    final report = VectorReport(
+      id: '1',
+      type: 'Llanta',
+      water: false,
+      district: sampleDistrict,
+      status: 'Pendiente',
+      date: DateTime(2026, 12, 12),
+    );
+    expect(report.risk, Risk.low);
+    expect(
+      VectorReport.fromMap(report.withStatus('Validado').toMap()).status,
+      'Validado',
+    );
+  });
+}
+
+final _fixture = Provider<List<District>>(
+  (ref) => const [
+    District(sampleDistrictId, sampleDistrict, [
+      [
+        [
+          LatLng(-11.94, -77.04),
+          LatLng(-11.90, -77.02),
+          LatLng(-11.96, -76.98),
+          LatLng(-11.94, -77.04),
+        ],
+      ],
+    ]),
+  ],
+);

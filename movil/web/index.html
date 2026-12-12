@@ -1,0 +1,23 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="description" content="VectorIQ · Vigilancia epidemiológica del dengue en Lima Metropolitana">
+  <meta name="theme-color" content="#005a55">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>VectorIQ | Vigilancia epidemiológica</title>
+  <style>
+    body { margin: 0; background: #f4f7f7; font-family: system-ui, sans-serif; color: #005a55; }
+    #loading { height: 100dvh; display: grid; place-content: center; font-size: 24px; font-weight: 800; }
+  </style>
+</head>
+<body>
+  <div id="loading" role="status">VectorIQ</div>
+  <script>
+    window.addEventListener('flutter-first-frame', () => document.getElementById('loading')?.remove());
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
