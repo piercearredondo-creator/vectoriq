@@ -1,0 +1,138 @@
+{
+  "meta": {
+    "coleccion_firestore": "detecciones_acusticas",
+    "filtro": { "species": "aedes_aegypti", "status": "confirmed", "confidence_min": 0.75 },
+    "resolucion_decimales": 3,
+    "actualizado": "2026-12-12T12:15:00-05:00"
+  },
+  "metricas_globales": {
+    "total_clips_procesados": 218,
+    "aedes_confirmed": 42,
+    "culex_non_target": 74,
+    "inconclusive": 39,
+    "rejected_noise": 63
+  },
+  "cuadrantes": [
+    {
+      "quadrant_id": "q_-12.005_-77.008",
+      "lat": -12.005,
+      "lng": -77.008,
+      "count": 6,
+      "last_seen": "2026-12-12T11:20:14-05:00",
+      "district": "San Juan de Lurigancho",
+      "ubigeo": "150132",
+      "sector": "Mangomarca / Zárate",
+      "confidence_avg": 0.89
+    },
+    {
+      "quadrant_id": "q_-11.989_-77.001",
+      "lat": -11.989,
+      "lng": -77.001,
+      "count": 5,
+      "last_seen": "2026-12-12T10:42:15-05:00",
+      "district": "San Juan de Lurigancho",
+      "ubigeo": "150132",
+      "sector": "Urb. Canto Grande",
+      "confidence_avg": 0.87
+    },
+    {
+      "quadrant_id": "q_-11.938_-77.048",
+      "lat": -11.938,
+      "lng": -77.048,
+      "count": 5,
+      "last_seen": "2026-12-12T09:50:11-05:00",
+      "district": "Comas",
+      "ubigeo": "150110",
+      "sector": "La Pascana",
+      "confidence_avg": 0.86
+    },
+    {
+      "quadrant_id": "q_-12.164_-76.938",
+      "lat": -12.164,
+      "lng": -76.938,
+      "count": 4,
+      "last_seen": "2026-12-12T07:55:19-05:00",
+      "district": "Villa María del Triunfo",
+      "ubigeo": "150143",
+      "sector": "José Gálvez",
+      "confidence_avg": 0.86
+    },
+    {
+      "quadrant_id": "q_-12.027_-76.919",
+      "lat": -12.027,
+      "lng": -76.919,
+      "count": 4,
+      "last_seen": "2026-12-12T10:15:48-05:00",
+      "district": "Ate",
+      "ubigeo": "150103",
+      "sector": "Ceres / Huaycán",
+      "confidence_avg": 0.84
+    },
+    {
+      "quadrant_id": "q_-11.878_-77.034",
+      "lat": -11.878,
+      "lng": -77.034,
+      "count": 4,
+      "last_seen": "2026-12-12T08:30:22-05:00",
+      "district": "Carabayllo",
+      "ubigeo": "150106",
+      "sector": "El Progreso",
+      "confidence_avg": 0.85
+    },
+    {
+      "quadrant_id": "q_-11.869_-77.076",
+      "lat": -11.869,
+      "lng": -77.076,
+      "count": 3,
+      "last_seen": "2026-12-11T21:05:33-05:00",
+      "district": "Puente Piedra",
+      "ubigeo": "150125",
+      "sector": "Zapallal",
+      "confidence_avg": 0.82
+    },
+    {
+      "quadrant_id": "q_-12.158_-76.972",
+      "lat": -12.158,
+      "lng": -76.972,
+      "count": 3,
+      "last_seen": "2026-12-11T20:14:09-05:00",
+      "district": "San Juan de Miraflores",
+      "ubigeo": "150133",
+      "sector": "Pamplona Alta",
+      "confidence_avg": 0.83
+    },
+    {
+      "quadrant_id": "q_-12.009_-77.075",
+      "lat": -12.009,
+      "lng": -77.075,
+      "count": 3,
+      "last_seen": "2026-12-12T09:11:30-05:00",
+      "district": "San Martín de Porres",
+      "ubigeo": "150135",
+      "sector": "Condevilla",
+      "confidence_avg": 0.85
+    },
+    {
+      "quadrant_id": "q_-11.938_-76.706",
+      "lat": -11.938,
+      "lng": -76.706,
+      "count": 3,
+      "last_seen": "2026-12-12T10:02:05-05:00",
+      "district": "Lurigancho",
+      "ubigeo": "150118",
+      "sector": "Chosica Centro",
+      "confidence_avg": 0.88
+    },
+    {
+      "quadrant_id": "q_-12.048_-77.001",
+      "lat": -12.048,
+      "lng": -77.001,
+      "count": 2,
+      "last_seen": "2026-12-11T22:08:12-05:00",
+      "district": "El Agustino",
+      "ubigeo": "150111",
+      "sector": "Ribera del Rímac",
+      "confidence_avg": 0.84
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+/* VectorIQ — Estilos del Panel Web (Stitch design_system.md) */
+:root {
+  --vq-primary: #0f766e;
+  --vq-primary-dark: #005c55;
+  --vq-primary-hover: #11887e;
+  --vq-secondary: #006b5f;
+  --vq-accent: #f59e0b;
+  --vq-neutral: #f7f9fb;
+  --vq-surface: #ffffff;
+  --vq-on-surface: #0f172a;
+  --vq-on-surface-variant: #475569;
+  --vq-border: #e2e8f0;
+  --vq-error: #ba1a1a;
+  --vq-rain-blue: #0284c7;
+}
+
+html,
+body {
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: var(--vq-neutral);
+  color: var(--vq-on-surface);
+}
+
+.vq-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.vq-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.vq-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.vq-map-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 440px;
+  background: #eef2f6;
+}
+
+#lima-map {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.leaflet-container {
+  font-family: 'Inter', sans-serif !important;
+}
+
+.vq-leaflet-tooltip {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 0.75rem !important;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.14) !important;
+  padding: 0.65rem 0.85rem !important;
+  color: #0f172a !important;
+}
+
+.vq-district-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  transition: transform 150ms ease-out;
+}
+
+.vq-district-pin:hover {
+  transform: scale(1.12);
+}
+
+.vq-district-pin.is-selected .vq-pin-badge {
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px #0f766e;
+}
+
+.vq-pin-badge {
+  border-radius: 9999px;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+}
+
+.vq-pin-pulse {
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  animation: vq-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.vq-flood-chip {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  width: 17px;
+  height: 17px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #0284c7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  border: 1px solid #bae6fd;
+}
+
+@keyframes vq-ping {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.55;
+  }
+  75%,
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.vq-detail-backdrop {
+  background: rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(2px);
+  transition: opacity 250ms ease-in-out;
+}
+
+.vq-detail-panel {
+  transition: transform 250ms ease-in-out;
+  will-change: transform;
+}
+
+.vq-detail-panel.is-closed {
+  transform: translateX(100%);
+}
+
+.vq-detail-panel.is-open {
+  transform: translateX(0);
+}
+
+.vq-row-selected {
+  background-color: rgba(15, 118, 110, 0.08) !important;
+  box-shadow: inset 3px 0 0 #0f766e;
+}
