@@ -12,11 +12,13 @@ import 'package:material_ui/material_ui.dart';
 import '../shared/data.dart';
 import '../shared/design.dart';
 import 'community.dart';
+import 'demo_buzz.dart';
 import 'forecast_data.dart';
 import 'permissions.dart';
 
 const _host = 'https://vectoriq-detector-6iqgmdjl6a-tl.a.run.app';
 const _microphone = MethodChannel('vectoriq/acoustic');
+const _demoSound = MethodChannel('vectoriq/demo_sound');
 
 enum AcousticStatus {
   confirmed(
@@ -192,6 +194,8 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
   bool locationConsent = false;
   bool showSettings = false;
   bool recording = false;
+  bool localOnly = false;
+  DemoBuzz? demoBuzz;
   String? progress, error, localNotice;
   AcousticResult? result;
   http.Client? client;
@@ -204,6 +208,7 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
       );
     }
     client?.close();
+    unawaited(_demoSound.invokeMethod<void>('stop').catchError((Object _) {}));
     super.dispose();
   }
 
@@ -222,6 +227,7 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
       if (mounted) {
         setState(() {
           result = demo;
+          demoBuzz = null;
           error = null;
           showSettings = false;
         });
@@ -231,8 +237,7 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
     }
   }
 
-  Future<void> _record(AcousticAvailability availability) async {
-    final send = availability == AcousticAvailability.live;
+  Future<void> _record({required bool send}) async {
     if (audioConsentForUpload != send ||
         (send && !locationConsent) ||
         progress != null) {
@@ -241,11 +246,14 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
     setState(() {
       progress = 'Preparando la grabación…';
       result = null;
+      demoBuzz = null;
       localNotice = null;
       error = null;
       showSettings = false;
     });
     try {
+      await _demoSound.invokeMethod<void>('stop');
+      if (!mounted) return;
       final mic = await MobilePermissions.request(MobilePermission.microphone);
       if (!mounted) return;
       if (!mic.allowed) {
@@ -315,12 +323,11 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
         throw const _AcousticFailure('El micrófono no produjo una grabación.');
       }
       if (!send) {
-        await _showDemo(AcousticStatus.confirmed);
-        if (mounted) {
-          setState(
-            () => localNotice = 'Grabación local completada y descartada. El resultado que ves es el ejemplo.',
-          );
-        }
+        final detected = analyzeDemoBuzz(bytes);
+        setState(() {
+          demoBuzz = detected;
+          localNotice = 'Grabación analizada y descartada en el dispositivo.';
+        });
         return;
       }
 
@@ -380,6 +387,14 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
     }
   }
 
+  Future<void> _playDemoSound() async {
+    try {
+      await _demoSound.invokeMethod<void>('play');
+    } catch (_) {
+      if (mounted) setState(() => error = 'No se pudo reproducir la muestra.');
+    }
+  }
+
   Future<void> _enableRecordingNotifications() async {
     try {
       final permission = await MobilePermissions.request(
@@ -404,7 +419,7 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
   Widget build(BuildContext context) {
     final availability = ref.watch(acousticAvailabilityProvider);
     final mode = availability.asData?.value;
-    final sending = mode == AcousticAvailability.live;
+    final sending = mode == AcousticAvailability.live && !localOnly;
     final audioConsent = audioConsentForUpload == sending;
     final busy = progress != null;
     return CommunityPage(
@@ -419,7 +434,10 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
                 child: IconTile(Icons.mic_none),
               ),
               const SizedBox(height: 9),
-              Text('Graba el zumbido', style: mobileTitle(context, 22)),
+              Text(
+                sending ? 'Análisis de zumbido' : 'Prueba de zumbido · Demo',
+                style: mobileTitle(context, 22),
+              ),
               Text(
                 'Inicia la grabación aquí. Puedes minimizar la app durante los cuatro segundos. Al terminar, el micrófono se apaga.',
                 style: mobileBody(context),
@@ -428,7 +446,10 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
               if (availability.isLoading) const LinearProgressIndicator(),
               if (mode != null)
                 Text(switch (mode) {
-                  AcousticAvailability.live => 'Análisis remoto disponible',
+                  AcousticAvailability.live =>
+                    sending
+                        ? 'Análisis remoto disponible'
+                        : 'Prueba local · muestra sintética',
                   AcousticAvailability.missingFirebase =>
                     'Demostración · configuración Firebase pendiente',
                   AcousticAvailability.modelUnavailable =>
@@ -436,6 +457,23 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
                   AcousticAvailability.unreachable =>
                     'Demostración · detector sin conexión',
                 }, style: mobileBody(context, 12)),
+              if (mode == AcousticAvailability.live)
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => setState(() {
+                          localOnly = !localOnly;
+                          error = null;
+                          result = null;
+                          demoBuzz = null;
+                          localNotice = null;
+                        }),
+                  child: Text(
+                    sending
+                        ? 'Cambiar a prueba local'
+                        : 'Cambiar a análisis remoto',
+                  ),
+                ),
               if (availability.hasError)
                 Text(
                   'No se pudo comprobar la conexión al detector.',
@@ -454,6 +492,18 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
                     child: const Text('Comprobar detector'),
                   ),
                 ),
+              if (!sending) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Reproduce la muestra sintética en otro teléfono o una computadora. Pulsa Grabar mientras suena para comprobar si el micrófono la reconoce.',
+                  style: mobileBody(context),
+                ),
+                OutlinedButton.icon(
+                  onPressed: busy ? null : _playDemoSound,
+                  icon: const Icon(Icons.volume_up_outlined),
+                  label: const Text('Oír muestra de zumbido'),
+                ),
+              ],
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
@@ -484,12 +534,9 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
                 ),
               FilledButton.icon(
                 onPressed:
-                    mode == null ||
-                        busy ||
-                        !audioConsent ||
-                        (sending && !locationConsent)
+                    busy || !audioConsent || (sending && !locationConsent)
                     ? null
-                    : () => _record(mode),
+                    : () => _record(send: sending),
                 icon: const Icon(Icons.mic),
                 label: const Text('Grabar 4 segundos'),
               ),
@@ -523,6 +570,14 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
                 const SizedBox(height: 8),
                 Text(localNotice!, style: mobileBody(context)),
               ],
+              if (demoBuzz case final check?) ...[
+                const SizedBox(height: 8),
+                Text(switch (check) {
+                  DemoBuzz.matched => 'Zumbido de prueba detectado',
+                  DemoBuzz.otherSound => 'La muestra de prueba no coincide',
+                  DemoBuzz.quiet => 'No se captó sonido suficiente',
+                }, style: mobileTitle(context, 17)),
+              ],
             ],
           ),
         ),
@@ -532,7 +587,7 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Resultados de demostración',
+                'Ejemplos de clasificación',
                 style: mobileTitle(context, 16),
               ),
               const SizedBox(height: 8),

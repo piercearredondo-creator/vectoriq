@@ -32,9 +32,9 @@ class MobilePermissions {
     String action,
     MobilePermission permission,
   ) async {
-    final status = await channel.invokeMethod<String>(action, {
-      'permission': permission.name,
-    });
+    final status = await channel
+        .invokeMethod<String>(action, {'permission': permission.name})
+        .timeout(Duration(seconds: action == 'status' ? 5 : 30));
     return PermissionState.values.byName(status ?? 'denied');
   }
 }
@@ -49,6 +49,11 @@ class PermissionsPage extends ConsumerStatefulWidget {
 }
 
 class _PermissionsPageState extends ConsumerState<PermissionsPage> {
+  static const listedPermissions = [
+    MobilePermission.location,
+    MobilePermission.camera,
+    MobilePermission.microphone,
+  ];
   final states = <MobilePermission, PermissionState>{};
   MobilePermission? pending;
   bool? locationEnabled;
@@ -71,19 +76,19 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> {
   Future<void> _refresh() async {
     try {
       final values = await Future.wait(
-        MobilePermission.values.map(MobilePermissions.status),
+        listedPermissions.map(MobilePermissions.status),
       );
       final enabled = values.first.allowed
           ? await Geolocator.isLocationServiceEnabled()
           : null;
       if (!mounted) return;
       setState(() {
-        for (final (i, permission) in MobilePermission.values.indexed) {
+        for (final (i, permission) in listedPermissions.indexed) {
           states[permission] = values[i];
         }
         locationEnabled = enabled;
       });
-    } on PlatformException {
+    } catch (_) {
       _notice('No se pudo consultar el estado. Puedes volver a intentarlo.');
     }
   }
@@ -114,7 +119,7 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> {
         await MobilePermissions.request(permission);
       }
       await _refresh();
-    } on PlatformException {
+    } catch (_) {
       _notice('No se pudo actualizar el permiso. Inténtalo nuevamente.');
     } finally {
       if (mounted) setState(() => pending = null);
@@ -126,7 +131,9 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> {
     setState(() => leaving = true);
     try {
       final box = ref.read(boxProvider);
-      await box.put(permissionsIntroSeen, true);
+      await box
+          .put(permissionsIntroSeen, true)
+          .timeout(const Duration(milliseconds: 600));
     } catch (_) {
       _notice('No se pudo guardar esta preferencia.');
     }
@@ -145,9 +152,7 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> {
       automaticallyImplyLeading: false,
       actions: [
         TextButton(
-          onPressed: leaving || pending != null
-              ? null
-              : () => _finish(back: true),
+          onPressed: leaving ? null : () => _finish(back: true),
           child: const Text('Omitir'),
         ),
       ],
@@ -184,19 +189,29 @@ class _PermissionsPageState extends ConsumerState<PermissionsPage> {
                 'Cámara',
                 'Toma fotos para revisar posibles criaderos. También puedes elegir una foto o usar el ejemplo.',
               ),
+              const SizedBox(height: 12),
+              _card(
+                MobilePermission.microphone,
+                Icons.mic_none,
+                'Micrófono',
+                'Graba al pulsar Escuchar zumbido. Si minimizas la app, el micrófono se apaga al completar los cuatro segundos.',
+              ),
               const SizedBox(height: 20),
               Text(
                 'Los reportes, la guía y los signos de alarma siguen disponibles sin estos permisos.',
                 style: mobileBody(context),
               ),
-              const SizedBox(height: 18),
-              FilledButton(
-                onPressed: leaving || pending != null ? null : _finish,
-                child: const Text('Ir al inicio'),
-              ),
             ],
           ),
         ),
+      ),
+    ),
+    bottomNavigationBar: SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+      child: FilledButton(
+        onPressed: leaving ? null : _finish,
+        child: const Text('Ir al inicio'),
       ),
     ),
   );

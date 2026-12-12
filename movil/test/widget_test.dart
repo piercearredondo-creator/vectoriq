@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_iq/mobile/acoustic.dart';
+import 'package:vector_iq/mobile/demo_buzz.dart';
 import 'package:vector_iq/mobile/forecast_data.dart';
 import 'package:vector_iq/mobile/mobile.dart';
 import 'package:vector_iq/mobile/permissions.dart';
@@ -37,6 +40,19 @@ void main() {
       () => AcousticResult.fromJson({'status': 'unknown'}, demo: false),
       throwsFormatException,
     );
+  });
+
+  test('La prueba de zumbido reconoce la muestra y distingue el silencio', () {
+    final data = File('assets/zumbido_demo.wav').readAsBytesSync();
+    expect(analyzeDemoBuzz(data), DemoBuzz.matched);
+    final silent = Uint8List.fromList(data)..fillRange(44, data.length, 0);
+    expect(analyzeDemoBuzz(silent), DemoBuzz.quiet);
+    final unrelated = Uint8List.fromList(data);
+    for (var offset = 44; offset < unrelated.length; offset += 2) {
+      unrelated[offset] = 0;
+      unrelated[offset + 1] = 8; // A constant level has no target frequencies.
+    }
+    expect(analyzeDemoBuzz(unrelated), DemoBuzz.otherSound);
   });
 
   test('Los ejemplos del semáforo se indexan por UBIGEO', () async {
@@ -135,6 +151,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('¡Listo!'), findsOneWidget);
       await tester.runAsync(() async {
+        await tester.tap(find.text('Configurar permisos'));
+        await box.flush();
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Permisos de VectorIQ'), findsOneWidget);
+      await tester.runAsync(() async {
         await tester.tap(find.text('Ir al inicio'));
         await box.flush();
       });
@@ -169,12 +191,14 @@ void main() {
       await temp.delete(recursive: true);
     });
     final requested = <String>[];
+    final waitingForMic = Completer<String>();
     var cameraGranted = false;
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(MobilePermissions.channel, (call) async {
       final permission = call.arguments['permission'] as String;
       if (call.method == 'request') {
         requested.add(permission);
+        if (permission == 'microphone') return waitingForMic.future;
         cameraGranted = requested.length == 2;
       }
       return permission == 'camera' && cameraGranted ? 'granted' : 'denied';
@@ -199,20 +223,26 @@ void main() {
     await tester.ensureVisible(allowCamera);
     await tester.tap(allowCamera);
     await tester.pumpAndSettle();
-    expect(find.text('Sin permiso'), findsNWidgets(2));
+    expect(find.text('Sin permiso'), findsNWidgets(3));
     await tester.ensureVisible(allowCamera);
     await tester.pumpAndSettle();
     await tester.tap(allowCamera);
     await tester.pumpAndSettle();
     expect(find.text('Concedido'), findsOneWidget);
     expect(requested, ['camera', 'camera']);
+    final allowMic = find.text('Permitir micrófono');
+    await tester.ensureVisible(allowMic);
+    await tester.tap(allowMic);
+    await tester.pump();
+    expect(requested.last, 'microphone');
     await tester.runAsync(() async {
-      await tester.tap(find.text('Omitir'));
+      await tester.tap(find.text('Ir al inicio'));
       await box.flush();
     });
     await tester.pumpAndSettle();
     expect(find.text(sampleDistrict), findsOneWidget);
     expect(box.get(permissionsIntroSeen), isTrue);
+    waitingForMic.complete('denied');
   });
 
   testWidgets('La web carga el resumen y navega a sus reportes', (

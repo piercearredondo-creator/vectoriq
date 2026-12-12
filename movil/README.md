@@ -37,6 +37,8 @@ En **Revisar → Escuchar zumbido**, la grabación WAV dura cuatro segundos y se
 
 En Android, inicia la grabación con VectorIQ visible. Cuando aparezca **Grabando**, puedes minimizar la aplicación mientras se completa la muestra. Para obtener el botón **Cancelar** en el panel de Android, habilita el aviso de grabación en la misma pantalla. El servicio de micrófono termina con la captura o al cancelarla.
 
+En **Revisar → Escuchar zumbido → Prueba de zumbido**, reproduce `assets/zumbido_demo.wav` en otro dispositivo y pulsa **Grabar 4 segundos** mientras suena. La prueba compara la grabación local con las frecuencias de la muestra sintética, informa la coincidencia y descarta el audio. La identificación de mosquitos requiere el modelo remoto habilitado.
+
 ## Pruebas
 
 ```powershell

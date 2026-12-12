@@ -18,13 +18,18 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
   int step = 0;
   bool finishing = false;
 
-  Future<void> _finish() async {
+  Future<void> _finish({bool openPermissions = false}) async {
     if (finishing) return;
     setState(() => finishing = true);
     try {
-      await ref.read(boxProvider).put(welcomeSeen, true);
+      await ref
+          .read(boxProvider)
+          .put(welcomeSeen, true)
+          .timeout(const Duration(milliseconds: 600));
+    } catch (_) {
+      // A failed preference write should not block access to the app.
     } finally {
-      if (mounted) context.go('/');
+      if (mounted) context.go(openPermissions ? '/permisos' : '/');
     }
   }
 
@@ -99,10 +104,14 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
                         onPressed: finishing
                             ? null
                             : step == 2
-                            ? _finish
+                            ? () => _finish(openPermissions: true)
                             : () => setState(() => step++),
                         child: Text(
-                          ['Comenzar', 'Siguiente', 'Ir al inicio'][step],
+                          [
+                            'Comenzar',
+                            'Siguiente',
+                            'Configurar permisos',
+                          ][step],
                         ),
                       ),
                     ],

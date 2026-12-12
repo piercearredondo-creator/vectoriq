@@ -2,7 +2,9 @@ package com.example.vector_iq
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
 import android.os.Build
+import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -17,11 +19,41 @@ class MainActivity : FlutterActivity() {
 
     private var pending: Pair<Access, MethodChannel.Result>? = null
     private var visible = false
+    private var demoPlayer: MediaPlayer? = null
     private val permissionHistory by lazy { getSharedPreferences("permission_history", MODE_PRIVATE) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         AcousticRecorder.register(this, flutterEngine.dartExecutor.binaryMessenger) { visible }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vectoriq/demo_sound")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "play" -> {
+                        stopDemoSound()
+                        val player = MediaPlayer()
+                        demoPlayer = player
+                        try {
+                            val key = FlutterInjector.instance().flutterLoader()
+                                .getLookupKeyForAsset("assets/zumbido_demo.wav")
+                            assets.openFd(key).use { source ->
+                                player.setDataSource(source.fileDescriptor, source.startOffset, source.length)
+                            }
+                            player.setOnCompletionListener { stopDemoSound() }
+                            player.prepare()
+                            player.start()
+                            result.success(null)
+                        } catch (_: Exception) {
+                            stopDemoSound()
+                            result.error("playback_failed", "No se pudo reproducir la muestra.", null)
+                        }
+                    }
+                    "stop" -> {
+                        stopDemoSound()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vectoriq/config")
             .setMethodCallHandler { call, result ->
                 if (call.method == "firebaseConfigured") {
@@ -48,7 +80,12 @@ class MainActivity : FlutterActivity() {
                         val current = status(access)
                         if (current == "denied") {
                             pending = access to result
-                            requestPermissions(access.permissions, REQUEST_CODE)
+                            try {
+                                requestPermissions(access.permissions, REQUEST_CODE)
+                            } catch (_: RuntimeException) {
+                                pending = null
+                                result.error("permission_failed", "No se pudo solicitar el permiso.", null)
+                            }
                         } else {
                             result.success(current)
                         }
@@ -64,7 +101,13 @@ class MainActivity : FlutterActivity() {
 
     override fun onPause() {
         visible = false
+        stopDemoSound()
         super.onPause()
+    }
+
+    private fun stopDemoSound() {
+        demoPlayer?.release()
+        demoPlayer = null
     }
 
     private fun status(access: Access): String {
