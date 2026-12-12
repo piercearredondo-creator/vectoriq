@@ -31,11 +31,10 @@ export class LimaMapRenderer {
       zoomControl: false,
     });
 
-    window.L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      subdomains: 'abcd',
-      maxZoom: 19,
-    }).addTo(this.map);
+    this._addBaseLayer();
+
+    this.map.createPane('ubigeoPane');
+    this.map.getPane('ubigeoPane').style.zIndex = 405;
 
     this.map.createPane('districtsPane');
     this.map.getPane('districtsPane').style.zIndex = 410;
@@ -45,9 +44,54 @@ export class LimaMapRenderer {
 
     this.districtsLayer = window.L.layerGroup().addTo(this.map);
     this.quadrantsLayer = window.L.layerGroup().addTo(this.map);
+
+    // Polígonos de los distritos de Lima por ubigeo (INEI). Si no cargan, quedan los pins.
+    fetch(VECTORIQ_CONFIG.LOCAL_PATHS.limaUbigeoGeo)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((geo) => {
+        this.ubigeoGeo = geo;
+        if (this.lastState) this.render(this.lastState);
+      })
+      .catch(() => {});
+  }
+
+  // Fondo: Google Maps si hay clave en maps-config.js (no se sube a GitHub); si no, OpenStreetMap.
+  async _addBaseLayer() {
+    const L = window.L;
+    let osm = null;
+    const useOsm = () => {
+      if (osm) return;
+      osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 19,
+      }).addTo(this.map);
+    };
+
+    let key = '';
+    try {
+      ({ MAPS_API_KEY: key } = await import('./maps-config.js'));
+    } catch {
+      key = '';
+    }
+    if (!key) return useOsm();
+
+    let google = null;
+    window.gm_authFailure = () => {
+      // Clave rechazada (dominio no permitido o API apagada): volver a OpenStreetMap.
+      if (google) this.map.removeLayer(google);
+      useOsm();
+    };
+    try {
+      await loadScript(`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&loading=async&callback=__vqMapsReady`, '__vqMapsReady');
+      await loadScript('https://unpkg.com/leaflet.gridlayer.googlemutant@0.16.0/dist/Leaflet.GoogleMutant.js');
+      google = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 19 }).addTo(this.map);
+    } catch {
+      useOsm();
+    }
   }
 
   render(state) {
+    this.lastState = state;
     if (this.mode === 'leaflet' && this.map) {
       this._renderLeaflet(state);
     } else {
@@ -59,6 +103,8 @@ export class LimaMapRenderer {
     this.districtsLayer.clearLayers();
     this.quadrantsLayer.clearLayers();
     this.markerByUbigeo.clear();
+
+    const withPolygon = this._renderUbigeoPolygons({ distritos, horizon, selectedUbigeo, riskFilter });
 
     for (const d of distritos) {
       const f = getHorizonForecast(d, horizon);
@@ -112,7 +158,7 @@ export class LimaMapRenderer {
       circle.on('click', () => this.onSelectDistrict(d.ubigeo));
       marker.on('click', () => this.onSelectDistrict(d.ubigeo));
 
-      circle.addTo(this.districtsLayer);
+      if (!withPolygon.has(d.ubigeo)) circle.addTo(this.districtsLayer);
       marker.addTo(this.districtsLayer);
       this.markerByUbigeo.set(d.ubigeo, { lat, lng });
     }
@@ -170,6 +216,42 @@ export class LimaMapRenderer {
     }
   }
 
+  // Un polígono por ubigeo, coloreado con el nivel de ese ubigeo; gris si aún no hay dato.
+  _renderUbigeoPolygons({ distritos, horizon, selectedUbigeo, riskFilter }) {
+    const drawn = new Set();
+    if (!this.ubigeoGeo) return drawn;
+    const byUbigeo = new Map(distritos.map((d) => [d.ubigeo, d]));
+
+    for (const feature of this.ubigeoGeo.features || []) {
+      const { ubigeo, nombre } = feature.properties;
+      const d = byUbigeo.get(ubigeo);
+      const f = d ? getHorizonForecast(d, horizon) : null;
+      const meta = f ? SEMAFORO[f.nivel] || SEMAFORO.bajo : null;
+      const hidden = riskFilter && riskFilter !== 'all' && (!f || f.nivel !== riskFilter);
+      const isSelected = ubigeo === selectedUbigeo;
+
+      const layer = window.L.geoJSON(feature, {
+        pane: 'ubigeoPane',
+        style: {
+          color: isSelected ? '#0f766e' : meta && !hidden ? meta.strokeColor : '#94a3b8',
+          weight: isSelected ? 3 : 1,
+          fillColor: meta && !hidden ? meta.fillColor : '#cbd5e1',
+          fillOpacity: meta && !hidden ? (isSelected ? 0.45 : 0.3) : 0.12,
+        },
+      });
+
+      const label = meta ? `${meta.label} · ${f.q50} casos esperados` : 'Sin dato todavía';
+      layer.bindTooltip(
+        `<div class="min-w-[160px]"><p class="font-bold text-xs text-slate-900">${d ? d.nombre : nombre}</p><p class="text-[11px] mt-0.5" style="color:${meta ? meta.color : '#64748b'};">${label}</p><p class="text-[10px] text-slate-400 mt-0.5">Ubigeo ${ubigeo}</p></div>`,
+        { className: 'vq-leaflet-tooltip', sticky: true }
+      );
+      if (d) layer.on('click', () => this.onSelectDistrict(ubigeo));
+      layer.addTo(this.districtsLayer);
+      drawn.add(ubigeo);
+    }
+    return drawn;
+  }
+
   focusDistrict(ubigeo) {
     if (this.mode !== 'leaflet' || !this.map) return;
     const coords = this.markerByUbigeo.get(ubigeo);
@@ -224,4 +306,20 @@ export class LimaMapRenderer {
     container.querySelectorAll('[data-ubigeo]').forEach((n) => n.addEventListener('click', () => this.onSelectDistrict(n.dataset.ubigeo)));
     container.querySelectorAll('[data-quad-ubigeo]').forEach((n) => n.addEventListener('click', () => this.onSelectDistrict(n.dataset.quadUbigeo)));
   }
+}
+
+// Carga un <script> una sola vez. Con `callbackName`, espera a que el script llame a esa función global.
+function loadScript(src, callbackName) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    if (callbackName) {
+      window[callbackName] = () => resolve();
+    } else {
+      s.onload = () => resolve();
+    }
+    s.onerror = () => reject(new Error(`No cargó ${src}`));
+    document.head.appendChild(s);
+  });
 }

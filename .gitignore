@@ -6,3 +6,8 @@ __pycache__/
 *.wav
 *.webm
 .env
+
+# Config local del panel (no subir)
+web/js/firebase-config.js
+web/js/maps-config.js
+web/.firebase/
