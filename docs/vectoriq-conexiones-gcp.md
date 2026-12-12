@@ -45,7 +45,7 @@ Además, en Model Garden: habilitar el modelo **Gemma 4 26B A4B IT (MaaS)** y ac
 - Con el resultado (especie, estado, confianza) y el semáforo del distrito, el servicio pide a **Gemini Flash** que redacte qué hacer según MINSA/OPS. Es texto, no audio: Gemini no escucha el zumbido.
 - Implementado en `audio/integrations.py` (`advise`): la respuesta de `/api/v1/audio/classify` trae `advice` y `advice_model` (`gemini`, `gemma` o `fijo`). Si el resultado es ruido no se llama al modelo. Variable `risk_level` opcional con el semáforo que ya tiene la app.
 - Cuenta de servicio del servicio con `roles/aiplatform.user`. Si Gemini falla → **Gemma 4** `gemma-4-26b-a4b-it-maas` en `global` (Experimental, sin SLA). Si los dos fallan, la app muestra un texto fijo por estado.
-- Nombre exacto del modelo Gemini Flash: **[confirmar]** en Vertex AI → Model Garden.
+- Modelo Gemini: **`gemini-3.5-flash-lite`** (probado el 12 dic en `global`: ~3 s, respuesta completa con 300 tokens). `gemini-2.5-flash` ya no existe (404); `gemini-3.8-flash` gasta el límite pensando y corta el texto; `gemini-4-hydrogen` tarda ~15 s (el límite del detector); `gemini-4-neon` dio 429 (sin cuota). Gemma 4 MaaS responde.
 - **Referencias** (textos MINSA/OPS): en el prompt del sistema.
 - Las bases de la hackatón piden usar Gemini o Gemma: este paso es el que cumple ese requisito.
 

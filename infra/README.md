@@ -55,7 +55,7 @@ Desplegar desde la raíz del repo `vectoriq/` (usa `audio/`, que tiene `MODEL_GC
 gcloud.cmd storage cp audio_rf.joblib gs://gdp-event-rhgdh4-datos/modelo/audio_rf.joblib
 ```
 ```powershell
-gcloud.cmd run deploy vectoriq-detector --source audio --region southamerica-west1 --project gdp-event-rhgdh4 --service-account vectoriq-detector@gdp-event-rhgdh4.iam.gserviceaccount.com --allow-unauthenticated --min-instances 1 --memory 1Gi --cpu 1 --timeout 60 --set-env-vars "STORE=firestore,GOOGLE_CLOUD_PROJECT=gdp-event-rhgdh4,GEMINI_MODEL=gemini-2.5-flash,GEMMA_MODEL=google/gemma-4-26b-a4b-it-maas,MODEL_GCS_URI=gs://gdp-event-rhgdh4-datos/modelo/audio_rf.joblib"
+gcloud.cmd run deploy vectoriq-detector --source audio --region southamerica-west1 --project gdp-event-rhgdh4 --service-account vectoriq-detector@gdp-event-rhgdh4.iam.gserviceaccount.com --allow-unauthenticated --min-instances 1 --memory 1Gi --cpu 1 --timeout 60 --set-env-vars "STORE=firestore,GOOGLE_CLOUD_PROJECT=gdp-event-rhgdh4,GEMINI_MODEL=gemini-3.5-flash-lite,GEMMA_MODEL=google/gemma-4-26b-a4b-it-maas,MODEL_GCS_URI=gs://gdp-event-rhgdh4-datos/modelo/audio_rf.joblib"
 ```
 ```powershell
 gcloud.cmd run services describe vectoriq-detector --region southamerica-west1 --project gdp-event-rhgdh4 --format "value(status.url)"

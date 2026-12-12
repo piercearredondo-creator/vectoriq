@@ -19,7 +19,7 @@ $SA_DETECTOR_EMAIL = "$SA_DETECTOR@$PROJECT_ID.iam.gserviceaccount.com"
 $SA_JOB_EMAIL = "$SA_JOB@$PROJECT_ID.iam.gserviceaccount.com"
 
 # Modelos de Vertex AI (mismos valores por defecto que audio/integrations.py) [confirmar en Model Garden]
-$GEMINI_MODEL = if ($env:GEMINI_MODEL) { $env:GEMINI_MODEL } else { "gemini-2.5-flash" }
+$GEMINI_MODEL = if ($env:GEMINI_MODEL) { $env:GEMINI_MODEL } else { "gemini-3.5-flash-lite" }
 $GEMMA_MODEL = if ($env:GEMMA_MODEL) { $env:GEMMA_MODEL } else { "google/gemma-4-26b-a4b-it-maas" }
 
 $RAIZ = Split-Path -Parent $PSScriptRoot

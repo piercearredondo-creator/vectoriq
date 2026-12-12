@@ -16,7 +16,7 @@ from typing import Callable, Iterable
 log = logging.getLogger("audio_service")
 
 PROJECT = os.getenv("GOOGLE_CLOUD_PROJECT", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")            # [confirmar] en Model Garden
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")  # probado 12 dic: ~3 s; 2.5-flash ya no existe
 GEMMA_MODEL = os.getenv("GEMMA_MODEL", "google/gemma-4-26b-a4b-it-maas")  # [confirmar] prefijo del endpoint
 LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "15"))
 COLLECTION = "detecciones_acusticas"
