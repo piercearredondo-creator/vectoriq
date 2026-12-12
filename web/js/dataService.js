@@ -70,6 +70,16 @@ const DEFAULT_ACCIONES_MINSA = [
   'Cepillar paredes internas de floreros y bebederos al cambiar el agua.',
 ];
 
+const EXTRA_DISTRITOS_META = {
+  '070106': {
+    nombre: 'Ventanilla',
+    sigla: 'VN',
+    zona: 'Callao',
+    cuenca: 'Chillón',
+    centroide: { lat: -11.878, lng: -77.127 },
+  },
+};
+
 function mapFirestoreHorizons(doc) {
   if (Array.isArray(doc.horizontes) && doc.horizontes.length) {
     return doc.horizontes.map((h) => {
@@ -148,8 +158,8 @@ export class FirestoreDataAdapter {
     pronSnap.forEach((snap) => {
       const d = snap.data();
       const ubigeo = String(d.ubigeo || snap.id);
-      if (!ubigeo.startsWith('1501')) return; // Mapa de 43 distritos de Lima Metropolitana
-      const base = localByUbigeo.get(ubigeo);
+      if (!ubigeo.startsWith('1501') && !ubigeo.startsWith('0701')) return; // Lima Metropolitana + Ventanilla
+      const base = localByUbigeo.get(ubigeo) || EXTRA_DISTRITOS_META[ubigeo];
       const nombre = base?.nombre || d.distrito || ubigeo;
       const sigla = base?.sigla || nombre.slice(0, 2).toUpperCase();
       distritos.push({
