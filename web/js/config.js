@@ -3,10 +3,19 @@
  * Proyecto Firebase / Hosting: gdp-event-rhgdh4 (https://gdp-event-rhgdh4.web.app)
  */
 export const VECTORIQ_CONFIG = {
-  // 'local' lee web/data/*.json; cambiar a 'firestore' al conectar Firebase Web SDK
-  DATA_SOURCE: 'local',
+  // 'firestore' lee gdp-event-rhgdh4 en vivo con respaldo automático a 'local' (web/data/*.json)
+  DATA_SOURCE: 'firestore',
   FIREBASE_PROJECT_ID: 'gdp-event-rhgdh4',
   HOSTING_URL: 'https://gdp-event-rhgdh4.web.app',
+  DETECTOR_URL: 'https://vectoriq-detector-516760942299.southamerica-west1.run.app',
+  FIREBASE_WEB_CONFIG: {
+    apiKey: 'AIzaSyBqdWS_E7-tnBc7UvRCAultSqzocq7xo28',
+    authDomain: 'gdp-event-rhgdh4.firebaseapp.com',
+    projectId: 'gdp-event-rhgdh4',
+    storageBucket: 'gdp-event-rhgdh4.firebasestorage.app',
+    messagingSenderId: '516760942299',
+    appId: '1:516760942299:web:2476f99554454449a3fefe',
+  },
 
   LOCAL_PATHS: {
     distritos: './data/distritos.json',

@@ -42,6 +42,12 @@ async function bootstrap() {
     state.distritos = data.distritos;
     state.cuadrantes = data.cuadrantes;
     state.metricasAcusticas = data.metricasAcusticas;
+    setText(
+      'data-source-label',
+      data.source === 'firestore'
+        ? 'Firestore en vivo · Modelo ML (gdp-event-rhgdh4)'
+        : 'JSON local · respaldo (gdp-event-rhgdh4)'
+    );
     renderAll();
   } catch (err) {
     const el = document.getElementById('lima-map');

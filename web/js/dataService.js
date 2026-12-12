@@ -64,24 +64,124 @@ export function aggregateConfirmedAedesFromDocs(docs) {
     .sort((a, b) => b.count - a.count);
 }
 
-/**
- * Adaptador preparado para leer `pronosticos` y `detecciones_acusticas` desde Firestore (proyecto `gdp-event-rhgdh4`).
- */
-export class FirestoreDataAdapter {
-  constructor(db) {
-    this.db = db;
-  }
+const DEFAULT_ACCIONES_MINSA = [
+  'Tapar herméticamente tanques altos, cilindros y baldes con agua.',
+  'Voltear o eliminar llantas, botellas y recipientes que acumulen agua.',
+  'Cepillar paredes internas de floreros y bebederos al cambiar el agua.',
+];
 
-  async loadAll() {
-    throw new Error('Configura firebase-config.js y activa DATA_SOURCE="firestore" para leer desde gdp-event-rhgdh4.');
+function mapFirestoreHorizons(doc) {
+  if (Array.isArray(doc.horizontes) && doc.horizontes.length) {
+    return doc.horizontes.map((h) => {
+      const q50 = Math.round(Number(h.q50 ?? doc.casos ?? 0));
+      return {
+        h: Number(h.h || 1),
+        q10: h.q10 != null ? Math.round(Number(h.q10)) : Math.max(0, Math.round(q50 * 0.75)),
+        q50,
+        q90: h.q90 != null ? Math.round(Number(h.q90)) : Math.round(q50 * 1.25),
+        tasa_q50: Number(h.tasa_q50 ?? doc.tasa_100k ?? 0),
+        nivel: h.nivel_web || (doc.nivel === 'rojo' ? 'alto' : doc.nivel === 'verde' ? 'bajo' : 'medio'),
+      };
+    });
+  }
+  const q50 = Math.round(Number(doc.casos || 0));
+  const nivel = doc.nivel === 'rojo' ? 'alto' : doc.nivel === 'verde' ? 'bajo' : 'medio';
+  return [1, 2, 3, 4].map((h) => ({
+    h,
+    q10: Math.max(0, Math.round(q50 * 0.75)),
+    q50,
+    q90: Math.round(q50 * 1.25),
+    tasa_q50: Number(doc.tasa_100k || 0),
+    nivel,
+  }));
+}
+
+async function fetchLiveQuadrants() {
+  if (!VECTORIQ_CONFIG.DETECTOR_URL) return null;
+  try {
+    const res = await fetch(`${VECTORIQ_CONFIG.DETECTOR_URL}/api/v1/map/quadrants`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    return rows.map((r, i) => ({
+      quadrant_id: `q_${r.lat}_${r.lng}_${i}`,
+      lat: Number(r.lat),
+      lng: Number(r.lng),
+      count: Number(r.count || 1),
+      last_seen: r.last_seen || '',
+      district: r.district || '',
+      ubigeo: String(r.ubigeo || ''),
+      sector: 'Sector monitoreado',
+    }));
+  } catch {
+    return null;
   }
 }
 
-export async function loadDashboardData({ firestoreDb = null } = {}) {
-  if (VECTORIQ_CONFIG.DATA_SOURCE === 'firestore' && firestoreDb) {
-    return new FirestoreDataAdapter(firestoreDb).loadAll();
-  }
+/**
+ * Adaptador para leer `pronosticos` y `meta/ultima_corrida` desde Firestore (`gdp-event-rhgdh4`).
+ */
+export class FirestoreDataAdapter {
+  async loadAll(localDistJson, localQuadJson) {
+    const FB_VER = '11.0.2';
+    const [{ initializeApp, getApps }, { getAuth, signInAnonymously }, { getFirestore, collection, doc, getDoc, getDocs }] =
+      await Promise.all([
+        import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app.js`),
+        import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-auth.js`),
+        import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-firestore.js`),
+      ]);
 
+    const app = getApps().length ? getApps()[0] : initializeApp(VECTORIQ_CONFIG.FIREBASE_WEB_CONFIG);
+    const auth = getAuth(app);
+    if (!auth.currentUser) await signInAnonymously(auth);
+    const db = getFirestore(app);
+
+    const [pronSnap, metaSnap, liveQuads] = await Promise.all([
+      getDocs(collection(db, VECTORIQ_CONFIG.FIRESTORE_COLLECTIONS.pronosticos)),
+      getDoc(doc(db, VECTORIQ_CONFIG.FIRESTORE_COLLECTIONS.meta, 'ultima_corrida')),
+      fetchLiveQuadrants(),
+    ]);
+
+    const localByUbigeo = new Map((localDistJson.distritos || []).map((d) => [d.ubigeo, d]));
+    const distritos = [];
+
+    pronSnap.forEach((snap) => {
+      const d = snap.data();
+      const ubigeo = String(d.ubigeo || snap.id);
+      if (!ubigeo.startsWith('1501')) return; // Mapa de 43 distritos de Lima Metropolitana
+      const base = localByUbigeo.get(ubigeo);
+      const nombre = base?.nombre || d.distrito || ubigeo;
+      const sigla = base?.sigla || nombre.slice(0, 2).toUpperCase();
+      distritos.push({
+        ubigeo,
+        nombre,
+        sigla,
+        zona: base?.zona || 'Lima Metropolitana',
+        cuenca: base?.cuenca || 'Lima',
+        centroide: base?.centroide || { lat: -12.0464, lng: -77.0428 },
+        poblacion: base?.poblacion || 0,
+        alerta_inundacion: Boolean(d.alerta_inundacion ?? base?.alerta_inundacion),
+        alerta_inundacion_detalle: base?.alerta_inundacion_detalle || null,
+        horizontes: mapFirestoreHorizons(d),
+        reportes: base?.reportes || { rojo: 0, amarillo: 0, verde: 0, total: 0, procesados: 0, por_recipiente: {} },
+        acciones_minsa: base?.acciones_minsa || DEFAULT_ACCIONES_MINSA,
+      });
+    });
+
+    if (distritos.length === 0) throw new Error('Firestore pronosticos vacío');
+
+    const fsMeta = metaSnap.exists() ? metaSnap.data() : {};
+    return {
+      source: 'firestore',
+      meta: { ...(localDistJson.meta || {}), ...fsMeta },
+      distritos,
+      cuadrantes: liveQuads || localQuadJson.cuadrantes || [],
+      metricasAcusticas: localQuadJson.metricas_globales || {},
+    };
+  }
+}
+
+export async function loadDashboardData() {
   const [distRes, quadRes] = await Promise.all([
     fetch(VECTORIQ_CONFIG.LOCAL_PATHS.distritos, { cache: 'no-store' }),
     fetch(VECTORIQ_CONFIG.LOCAL_PATHS.cuadrantesAedes, { cache: 'no-store' }),
@@ -93,7 +193,16 @@ export async function loadDashboardData({ firestoreDb = null } = {}) {
   const distJson = await distRes.json();
   const quadJson = await quadRes.json();
 
+  if (VECTORIQ_CONFIG.DATA_SOURCE === 'firestore') {
+    try {
+      return await new FirestoreDataAdapter().loadAll(distJson, quadJson);
+    } catch (err) {
+      console.warn('Respaldo a JSON local por error en Firestore:', err);
+    }
+  }
+
   return {
+    source: 'local',
     meta: distJson.meta || {},
     distritos: distJson.distritos || [],
     cuadrantes: quadJson.cuadrantes || [],
