@@ -71,13 +71,13 @@ const DEFAULT_ACCIONES_MINSA = [
 ];
 
 const EXTRA_DISTRITOS_META = {
-  '070106': {
-    nombre: 'Ventanilla',
-    sigla: 'VN',
-    zona: 'Callao',
-    cuenca: 'Chillón',
-    centroide: { lat: -11.878, lng: -77.127 },
-  },
+  '070101': { nombre: 'Callao', sigla: 'CA', zona: 'Callao', cuenca: 'Rímac', centroide: { lat: -12.052, lng: -77.125 } },
+  '070102': { nombre: 'Bellavista', sigla: 'BV', zona: 'Callao', cuenca: 'Rímac', centroide: { lat: -12.062, lng: -77.107 } },
+  '070103': { nombre: 'Carmen de la Legua Reynoso', sigla: 'CL', zona: 'Callao', cuenca: 'Rímac', centroide: { lat: -12.043, lng: -77.092 } },
+  '070104': { nombre: 'La Perla', sigla: 'LP', zona: 'Callao', cuenca: 'Rímac', centroide: { lat: -12.071, lng: -77.118 } },
+  '070105': { nombre: 'La Punta', sigla: 'PU', zona: 'Callao', cuenca: 'Callao', centroide: { lat: -12.071, lng: -77.163 } },
+  '070106': { nombre: 'Ventanilla', sigla: 'VN', zona: 'Callao', cuenca: 'Chillón', centroide: { lat: -11.878, lng: -77.127 } },
+  '070107': { nombre: 'Mi Perú', sigla: 'MP', zona: 'Callao', cuenca: 'Chillón', centroide: { lat: -11.855, lng: -77.122 } },
 };
 
 function mapFirestoreHorizons(doc) {
@@ -86,9 +86,10 @@ function mapFirestoreHorizons(doc) {
       const q50 = Math.round(Number(h.q50 ?? doc.casos ?? 0));
       return {
         h: Number(h.h || 1),
-        q10: h.q10 != null ? Math.round(Number(h.q10)) : Math.max(0, Math.round(q50 * 0.75)),
+        target_week_start: h.target_week_start || null,
+        q10: h.q10 != null ? Math.round(Number(h.q10)) : null,
         q50,
-        q90: h.q90 != null ? Math.round(Number(h.q90)) : Math.round(q50 * 1.25),
+        q90: h.q90 != null ? Math.round(Number(h.q90)) : null,
         tasa_q50: Number(h.tasa_q50 ?? doc.tasa_100k ?? 0),
         nivel: h.nivel_web || (doc.nivel === 'rojo' ? 'alto' : doc.nivel === 'verde' ? 'bajo' : 'medio'),
       };
@@ -98,21 +99,75 @@ function mapFirestoreHorizons(doc) {
   const nivel = doc.nivel === 'rojo' ? 'alto' : doc.nivel === 'verde' ? 'bajo' : 'medio';
   return [1, 2, 3, 4].map((h) => ({
     h,
-    q10: Math.max(0, Math.round(q50 * 0.75)),
+    target_week_start: null,
+    q10: null,
     q50,
-    q90: Math.round(q50 * 1.25),
+    q90: null,
     tasa_q50: Number(doc.tasa_100k || 0),
     nivel,
   }));
 }
 
+export async function fetchLiveClimate() {
+  const fallback = {
+    source: 'respaldo',
+    tempMaxAvg: 25.8,
+    tempMinAvg: 19.2,
+    humidityAvg: 78,
+    precipTotalMm: 1.4,
+    rimacPeakM3s: 42.5,
+    aedesThermalRisk: 'Óptimo Aedes (25–30 °C)',
+    oni: '+2.73 (El Niño fuerte)',
+  };
+  try {
+    const weatherUrl =
+      'https://api.open-meteo.com/v1/forecast?latitude=-12.0464&longitude=-77.0428&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_mean&forecast_days=14&timezone=America/Lima';
+    const floodUrl =
+      'https://flood-api.open-meteo.com/v1/flood?latitude=-11.95&longitude=-76.70&daily=river_discharge&forecast_days=14';
+    const [wRes, fRes] = await Promise.all([
+      fetch(weatherUrl, { cache: 'no-store' }),
+      fetch(floodUrl, { cache: 'no-store' }),
+    ]);
+    if (!wRes.ok) return fallback;
+    const w = await wRes.json();
+    const d = w.daily || {};
+    const avg = (arr) => (Array.isArray(arr) && arr.length ? arr.reduce((s, x) => s + (Number(x) || 0), 0) / arr.length : 0);
+    const sum = (arr) => (Array.isArray(arr) && arr.length ? arr.reduce((s, x) => s + (Number(x) || 0), 0) : 0);
+
+    const tempMaxAvg = Number(avg(d.temperature_2m_max).toFixed(1));
+    const tempMinAvg = Number(avg(d.temperature_2m_min).toFixed(1));
+    const humidityAvg = Math.round(avg(d.relative_humidity_2m_mean));
+    const precipTotalMm = Number(sum(d.precipitation_sum).toFixed(1));
+
+    let rimacPeakM3s = fallback.rimacPeakM3s;
+    if (fRes.ok) {
+      const fl = await fRes.json();
+      const q = (fl.daily?.river_discharge || []).filter((v) => v != null).map(Number);
+      if (q.length) rimacPeakM3s = Number(Math.max(...q).toFixed(1));
+    }
+
+    return {
+      source: 'open-meteo',
+      tempMaxAvg,
+      tempMinAvg,
+      humidityAvg,
+      precipTotalMm,
+      rimacPeakM3s,
+      aedesThermalRisk: tempMaxAvg >= 25 ? 'Óptimo Aedes (25–30 °C)' : 'Moderado (<25 °C)',
+      oni: '+2.73 (El Niño fuerte)',
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 async function fetchLiveQuadrants() {
-  if (!VECTORIQ_CONFIG.DETECTOR_URL) return null;
+  if (!VECTORIQ_CONFIG.DETECTOR_URL) return [];
   try {
     const res = await fetch(`${VECTORIQ_CONFIG.DETECTOR_URL}/api/v1/map/quadrants`, { cache: 'no-store' });
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const rows = await res.json();
-    if (!Array.isArray(rows) || rows.length === 0) return null;
+    if (!Array.isArray(rows)) return [];
     return rows.map((r, i) => ({
       quadrant_id: `q_${r.lat}_${r.lng}_${i}`,
       lat: Number(r.lat),
@@ -124,7 +179,7 @@ async function fetchLiveQuadrants() {
       sector: 'Sector monitoreado',
     }));
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -170,10 +225,10 @@ export class FirestoreDataAdapter {
         cuenca: base?.cuenca || 'Lima',
         centroide: base?.centroide || { lat: -12.0464, lng: -77.0428 },
         poblacion: base?.poblacion || 0,
-        alerta_inundacion: Boolean(d.alerta_inundacion ?? base?.alerta_inundacion),
-        alerta_inundacion_detalle: base?.alerta_inundacion_detalle || null,
+        alerta_inundacion: Boolean(d.alerta_inundacion),
+        alerta_inundacion_detalle: null,
         horizontes: mapFirestoreHorizons(d),
-        reportes: base?.reportes || { rojo: 0, amarillo: 0, verde: 0, total: 0, procesados: 0, por_recipiente: {} },
+        reportes: { rojo: 0, amarillo: 0, verde: 0, total: 0, procesados: 0, por_recipiente: {} },
         acciones_minsa: base?.acciones_minsa || DEFAULT_ACCIONES_MINSA,
       });
     });
@@ -185,16 +240,17 @@ export class FirestoreDataAdapter {
       source: 'firestore',
       meta: { ...(localDistJson.meta || {}), ...fsMeta },
       distritos,
-      cuadrantes: liveQuads || localQuadJson.cuadrantes || [],
-      metricasAcusticas: localQuadJson.metricas_globales || {},
+      cuadrantes: liveQuads,
+      metricasAcusticas: {},
     };
   }
 }
 
 export async function loadDashboardData() {
-  const [distRes, quadRes] = await Promise.all([
+  const [distRes, quadRes, climate] = await Promise.all([
     fetch(VECTORIQ_CONFIG.LOCAL_PATHS.distritos, { cache: 'no-store' }),
     fetch(VECTORIQ_CONFIG.LOCAL_PATHS.cuadrantesAedes, { cache: 'no-store' }),
+    fetchLiveClimate(),
   ]);
 
   if (!distRes.ok) throw new Error(`Error cargando ${VECTORIQ_CONFIG.LOCAL_PATHS.distritos}`);
@@ -205,7 +261,8 @@ export async function loadDashboardData() {
 
   if (VECTORIQ_CONFIG.DATA_SOURCE === 'firestore') {
     try {
-      return await new FirestoreDataAdapter().loadAll(distJson, quadJson);
+      const live = await new FirestoreDataAdapter().loadAll(distJson, quadJson);
+      return { ...live, climate };
     } catch (err) {
       console.warn('Respaldo a JSON local por error en Firestore:', err);
     }
@@ -217,6 +274,7 @@ export async function loadDashboardData() {
     distritos: distJson.distritos || [],
     cuadrantes: quadJson.cuadrantes || [],
     metricasAcusticas: quadJson.metricas_globales || {},
+    climate,
   };
 }
 
@@ -226,7 +284,7 @@ export function exportDistrictsCsv(distritos, cuadrantes, horizon = 1) {
     return acc;
   }, {});
 
-  const headers = ['ubigeo', 'distrito', 'zona', 'horizonte_sem', 'semaforo', 'alerta_inundacion', 'q10', 'q50', 'q90', 'aedes_confirmado', 'reportes_total'];
+  const headers = ['ubigeo', 'distrito', 'zona', 'horizonte_sem', 'fecha_objetivo', 'semaforo', 'casos_estimados', 'tasa_100k', 'aedes_confirmado'];
   const rows = sortDistrictsForPriority(distritos, horizon).map((d) => {
     const f = getHorizonForecast(d, horizon);
     return [
@@ -234,13 +292,11 @@ export function exportDistrictsCsv(distritos, cuadrantes, horizon = 1) {
       `"${d.nombre}"`,
       `"${d.zona}"`,
       horizon,
+      `"${f.target_week_start || ''}"`,
       f.nivel,
-      d.alerta_inundacion ? 'si' : 'no',
-      f.q10,
       f.q50,
-      f.q90,
+      Number(f.tasa_q50 || 0).toFixed(2),
       quadCount[d.ubigeo] || 0,
-      d.reportes?.total || 0,
     ].join(',');
   });
 

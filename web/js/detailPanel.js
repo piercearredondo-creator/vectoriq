@@ -66,6 +66,7 @@ export class DistrictDetailPanel {
         const hm = SEMAFORO[hItem.nivel] || SEMAFORO.bajo;
         const active = hItem.h === horizon;
         const barPct = Math.max(8, Math.round((Number(hItem.q50 || 0) / maxQ50) * 100));
+        const weekTxt = hItem.target_week_start ? hItem.target_week_start.slice(5) : `sem +${hItem.h}`;
         return `
           <button type="button" data-panel-horizon="${hItem.h}" class="text-left p-2.5 rounded-xl border transition-all ${active ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-outline-variant bg-surface hover:bg-surface-container'}">
             <div class="flex items-center justify-between">
@@ -73,10 +74,7 @@ export class DistrictDetailPanel {
               <span class="w-2.5 h-2.5 rounded-full ${hm.dotClass}"></span>
             </div>
             <div class="text-base font-bold text-on-background tabular-nums mt-1">${hItem.q50} <span class="text-[10px] font-normal text-on-surface-variant">casos</span></div>
-            <div class="text-[10px] text-on-surface-variant tabular-nums">Tasa: ${Number(hItem.tasa_q50 || 0).toFixed(1)}/100k</div>
-            <div class="w-full bg-surface-container h-1.5 rounded-full overflow-hidden mt-1.5">
-              <div class="${hm.dotClass} h-full rounded-full" style="width:${barPct}%"></div>
-            </div>
+            <div class="text-[10px] text-on-surface-variant tabular-nums">${Number(hItem.tasa_q50 || 0).toFixed(1)}/100k · ${weekTxt}</div>
           </button>`;
       })
       .join('');
@@ -156,14 +154,6 @@ export class DistrictDetailPanel {
           <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">${totalAedes} det.</span>
         </div>
         <div class="space-y-2">${quadRows}</div>
-      </section>
-
-      <section class="bg-white rounded-xl p-4 border border-outline-variant shadow-sm space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-semibold text-on-background">Reportes por Tipo de Recipiente</h3>
-          <span class="text-xs font-semibold text-primary">${distrito.reportes?.total || 0} reportes</span>
-        </div>
-        <div class="space-y-2.5">${topBars}</div>
       </section>
 
       <section class="bg-surface-container-low rounded-xl p-4 border border-outline-variant space-y-2">

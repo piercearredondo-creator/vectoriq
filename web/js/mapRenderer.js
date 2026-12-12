@@ -1,6 +1,15 @@
 import { VECTORIQ_CONFIG, SEMAFORO } from './config.js';
 import { getHorizonForecast } from './dataService.js';
 
+export function heatStyleForRate(tasa) {
+  const r = Number(tasa || 0);
+  if (r >= 25) return { fill: '#991b1b', stroke: '#7f1d1d', opacity: 0.72, label: 'Crítico (≥25/100k)' };
+  if (r >= 12) return { fill: '#ef4444', stroke: '#b91c1c', opacity: 0.60, label: 'Alto (12–25/100k)' };
+  if (r >= 6) return { fill: '#f97316', stroke: '#c2410c', opacity: 0.50, label: 'Naranja (6–12/100k)' };
+  if (r >= 3) return { fill: '#f59e0b', stroke: '#b45309', opacity: 0.38, label: 'Amarillo (3–6/100k)' };
+  return { fill: '#10b981', stroke: '#047857', opacity: 0.28, label: 'Bajo (<3/100k)' };
+}
+
 export class LimaMapRenderer {
   constructor(containerId, { onSelectDistrict, onSelectQuadrant } = {}) {
     this.containerId = containerId;
@@ -99,7 +108,7 @@ export class LimaMapRenderer {
     }
   }
 
-  _renderLeaflet({ distritos, cuadrantes, horizon, showFloodLayer, showAedesLayer, selectedUbigeo, riskFilter }) {
+  _renderLeaflet({ distritos, cuadrantes, horizon, showFloodLayer, showAedesLayer, showPins = false, selectedUbigeo, riskFilter }) {
     this.districtsLayer.clearLayers();
     this.quadrantsLayer.clearLayers();
     this.markerByUbigeo.clear();
@@ -111,6 +120,7 @@ export class LimaMapRenderer {
       if (riskFilter && riskFilter !== 'all' && f.nivel !== riskFilter) continue;
 
       const meta = SEMAFORO[f.nivel] || SEMAFORO.bajo;
+      const heat = heatStyleForRate(f.tasa_q50);
       const { lat, lng } = d.centroide;
       const isSelected = d.ubigeo === selectedUbigeo;
       const radiusMeters = Math.max(1200, Math.min(3200, 1000 + Math.sqrt(f.q50) * 280));
@@ -118,15 +128,15 @@ export class LimaMapRenderer {
       const circle = window.L.circle([lat, lng], {
         pane: 'districtsPane',
         radius: radiusMeters,
-        color: isSelected ? '#0f766e' : meta.strokeColor,
+        color: isSelected ? '#0f766e' : heat.stroke,
         weight: isSelected ? 3 : d.alerta_inundacion && showFloodLayer ? 2 : 1.2,
         dashArray: d.alerta_inundacion && showFloodLayer ? '5 4' : null,
-        fillColor: meta.fillColor,
-        fillOpacity: isSelected ? 0.35 : 0.22,
+        fillColor: heat.fill,
+        fillOpacity: isSelected ? 0.55 : heat.opacity,
       });
 
       const size = f.nivel === 'alto' ? 28 : f.nivel === 'medio' ? 25 : 22;
-      const pulse = f.nivel === 'alto' ? `<span class="vq-pin-pulse" style="background:${meta.fillColor};"></span>` : '';
+      const pulse = f.nivel === 'alto' ? `<span class="vq-pin-pulse" style="background:${heat.fill};"></span>` : '';
       const flood = d.alerta_inundacion && showFloodLayer
         ? `<span class="vq-flood-chip"><span class="material-symbols-outlined" style="font-size:12px;">water_drop</span></span>`
         : '';
@@ -135,19 +145,19 @@ export class LimaMapRenderer {
         pane: 'districtsPane',
         icon: window.L.divIcon({
           className: '',
-          html: `<div class="vq-district-pin ${isSelected ? 'is-selected' : ''}" style="width:${size}px;height:${size}px;">${pulse}<div class="vq-pin-badge" style="width:${size}px;height:${size}px;background:${meta.color};">${d.sigla}</div>${flood}</div>`,
+          html: `<div class="vq-district-pin ${isSelected ? 'is-selected' : ''}" style="width:${size}px;height:${size}px;">${pulse}<div class="vq-pin-badge" style="width:${size}px;height:${size}px;background:${heat.fill};">${d.sigla}</div>${flood}</div>`,
           iconSize: [size, size],
           iconAnchor: [size / 2, size / 2],
         }),
       });
 
       const tooltip = `
-        <div class="min-w-[200px]">
+        <div class="min-w-[205px]">
           <p class="font-bold text-xs text-slate-900">${d.nombre}</p>
-          <p class="text-[11px] font-bold mt-0.5" style="color:${meta.color};">${meta.label}${d.alerta_inundacion ? ' · Alerta de Lluvias' : ''}</p>
-          <div class="mt-1.5 pt-1.5 border-t border-slate-100 text-[11px] text-slate-600 flex justify-between">
-            <span>Casos esperados:</span>
-            <strong class="text-slate-900">${f.q50} casos (${f.q10}–${f.q90})</strong>
+          <p class="text-[11px] font-bold mt-0.5" style="color:${heat.stroke};">${heat.label}${d.alerta_inundacion ? ' · Lluvias' : ''}</p>
+          <div class="mt-1.5 pt-1.5 border-t border-slate-100 text-[11px] text-slate-600 space-y-0.5">
+            <div class="flex justify-between"><span>Casos est. (+${horizon} sem):</span><strong class="text-slate-900">${f.q50} casos</strong></div>
+            <div class="flex justify-between"><span>Tasa estimada:</span><strong class="text-slate-900">${Number(f.tasa_q50 || 0).toFixed(1)} /100k</strong></div>
           </div>
         </div>
       `;
@@ -159,7 +169,7 @@ export class LimaMapRenderer {
       marker.on('click', () => this.onSelectDistrict(d.ubigeo));
 
       if (!conLimite.has(d.ubigeo)) circle.addTo(this.districtsLayer);
-      marker.addTo(this.districtsLayer);
+      if (showPins) marker.addTo(this.districtsLayer);
       this.markerByUbigeo.set(d.ubigeo, { lat, lng });
     }
 
@@ -227,23 +237,26 @@ export class LimaMapRenderer {
       const d = porDistrito.get(ubigeo);
       const f = d ? getHorizonForecast(d, horizon) : null;
       const filtrado = riskFilter && riskFilter !== 'all' && (!f || f.nivel !== riskFilter);
-      const meta = f && !filtrado ? SEMAFORO[f.nivel] || SEMAFORO.bajo : null;
+      const heat = f && !filtrado ? heatStyleForRate(f.tasa_q50) : null;
       const isSelected = ubigeo === selectedUbigeo;
 
       const layer = window.L.geoJSON(feature, {
         pane: 'limitesPane',
         style: {
-          color: isSelected ? '#0f766e' : meta ? meta.strokeColor : '#64748b',
-          weight: isSelected ? 3 : meta ? 1 : 1.2,
-          dashArray: meta ? null : '4 3',
-          fillColor: meta ? meta.fillColor : '#cbd5e1',
-          fillOpacity: meta ? (isSelected ? 0.5 : 0.35) : 0.18,
+          color: isSelected ? '#0f766e' : heat ? heat.stroke : '#64748b',
+          weight: isSelected ? 3 : heat ? 1.1 : 1.2,
+          dashArray: heat ? null : '4 3',
+          fillColor: heat ? heat.fill : '#cbd5e1',
+          fillOpacity: heat ? (isSelected ? Math.min(0.85, heat.opacity + 0.15) : heat.opacity) : 0.18,
         },
       });
 
-      const detalle = meta ? `${meta.label} · ${f.q50} casos esperados (${f.q10}–${f.q90})` : 'Sin pronóstico todavía';
+      const weekTag = f?.target_week_start ? ` (${f.target_week_start})` : '';
+      const detalle = heat
+        ? `${heat.label} · <strong>${f.q50}</strong> casos est. (${Number(f.tasa_q50 || 0).toFixed(1)}/100k)${weekTag}`
+        : 'Sin pronóstico todavía';
       layer.bindTooltip(
-        `<div class="min-w-[180px]"><p class="font-bold text-xs text-slate-900">${d ? d.nombre : nombre}</p><p class="text-[11px] font-bold mt-0.5" style="color:${meta ? meta.color : '#64748b'};">${detalle}</p></div>`,
+        `<div class="min-w-[200px]"><p class="font-bold text-xs text-slate-900">${d ? d.nombre : nombre}</p><p class="text-[11px] font-medium mt-0.5" style="color:${heat ? heat.stroke : '#64748b'};">${detalle}</p></div>`,
         { className: 'vq-leaflet-tooltip', sticky: true }
       );
       if (d) layer.on('click', () => this.onSelectDistrict(ubigeo));

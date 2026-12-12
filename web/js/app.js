@@ -8,9 +8,11 @@ const state = {
   distritos: [],
   cuadrantes: [],
   metricasAcusticas: {},
+  climate: null,
   horizon: 1,
   showFloodLayer: true,
   showAedesLayer: true,
+  showPins: false,
   riskFilter: 'all',
   searchQuery: '',
   selectedUbigeo: null,
@@ -18,6 +20,7 @@ const state = {
 
 let mapRenderer;
 let detailPanel;
+let playTimer = null;
 
 async function bootstrap() {
   detailPanel = new DistrictDetailPanel({
@@ -42,6 +45,7 @@ async function bootstrap() {
     state.distritos = data.distritos;
     state.cuadrantes = data.cuadrantes;
     state.metricasAcusticas = data.metricasAcusticas;
+    state.climate = data.climate;
     setText(
       'data-source-label',
       data.source === 'firestore'
@@ -57,11 +61,22 @@ async function bootstrap() {
 
 function bindControls() {
   document.querySelectorAll('[data-horizon]').forEach((btn) => {
-    btn.addEventListener('click', () => setHorizon(Number(btn.dataset.horizon)));
+    btn.addEventListener('click', () => {
+      stopPlay();
+      setHorizon(Number(btn.dataset.horizon));
+    });
   });
 
-  document.getElementById('flood-layer-toggle')?.addEventListener('change', (e) => {
-    state.showFloodLayer = e.target.checked;
+  document.getElementById('btn-play-horizons')?.addEventListener('click', () => {
+    if (playTimer) {
+      stopPlay();
+    } else {
+      startPlay();
+    }
+  });
+
+  document.getElementById('pins-layer-toggle')?.addEventListener('change', (e) => {
+    state.showPins = e.target.checked;
     renderAll();
   });
 
@@ -89,6 +104,23 @@ function bindControls() {
   document.getElementById('map-reset-view')?.addEventListener('click', () => mapRenderer.resetView());
 }
 
+function startPlay() {
+  setText('play-horizons-icon', 'pause');
+  setText('play-horizons-label', 'Pausar');
+  playTimer = setInterval(() => {
+    const next = state.horizon >= 4 ? 1 : state.horizon + 1;
+    setHorizon(next);
+  }, 1400);
+}
+
+function stopPlay() {
+  if (!playTimer) return;
+  clearInterval(playTimer);
+  playTimer = null;
+  setText('play-horizons-icon', 'play_arrow');
+  setText('play-horizons-label', 'Reproducir 4s');
+}
+
 function setHorizon(h) {
   state.horizon = h;
   document.querySelectorAll('[data-horizon]').forEach((btn) => {
@@ -113,6 +145,7 @@ function openDistrict(ubigeo) {
 
 function renderAll() {
   renderHeaderMeta();
+  renderClimateBar();
   renderKpis();
   renderTable();
   mapRenderer.render({
@@ -121,6 +154,7 @@ function renderAll() {
     horizon: state.horizon,
     showFloodLayer: state.showFloodLayer,
     showAedesLayer: state.showAedesLayer,
+    showPins: state.showPins,
     selectedUbigeo: state.selectedUbigeo,
     riskFilter: state.riskFilter,
   });
@@ -129,6 +163,17 @@ function renderAll() {
     const d = state.distritos.find((x) => x.ubigeo === state.selectedUbigeo);
     if (d) detailPanel.render(d, { horizon: state.horizon, cuadrantes: state.cuadrantes });
   }
+}
+
+function renderClimateBar() {
+  const c = state.climate;
+  if (!c) return;
+  setText('clim-temp', `${c.tempMinAvg}–${c.tempMaxAvg} °C`);
+  setText('clim-aedes-badge', c.aedesThermalRisk);
+  setText('clim-hum', `${c.humidityAvg}%`);
+  setText('clim-rain', `${c.precipTotalMm} mm`);
+  setText('clim-rimac', `${c.rimacPeakM3s} m³/s`);
+  setText('clim-oni', c.oni);
 }
 
 function renderHeaderMeta() {
@@ -143,8 +188,8 @@ function renderKpis() {
   let altoCount = 0;
   let medioCount = 0;
   let bajoCount = 0;
-  let floodCount = 0;
   let totalCases = 0;
+  let targetWeek = '';
   let peakDistrict = null;
   let peakRate = -1;
 
@@ -154,7 +199,7 @@ function renderKpis() {
     else if (f.nivel === 'medio') medioCount += 1;
     else bajoCount += 1;
 
-    if (d.alerta_inundacion) floodCount += 1;
+    if (!targetWeek && f.target_week_start) targetWeek = f.target_week_start;
     totalCases += Number(f.q50 || 0);
     const rate = Number(f.tasa_q50 || 0);
     if (rate > peakRate) {
@@ -170,7 +215,7 @@ function renderKpis() {
 
   setText('kpi-cases-title', `Casos estimados (+${state.horizon} sem)`);
   setText('kpi-cases-total', Math.round(totalCases).toLocaleString('es-PE'));
-  setText('kpi-flood-summary', `${floodCount} distritos con alerta por lluvias`);
+  setText('kpi-flood-summary', `Semana objetivo: ${targetWeek || '—'} · ${state.distritos.length} distritos`);
 
   setText('kpi-quadrants-count', state.cuadrantes.length);
   setText('kpi-aedes-clips', `${confirmedClips} detecciones Aedes confirmadas`);
@@ -181,16 +226,6 @@ function renderKpis() {
   if (peakCard && peakDistrict) {
     peakCard.onclick = () => openDistrict(peakDistrict.ubigeo);
   }
-}
-
-function trendBadge(d) {
-  const h1 = getHorizonForecast(d, 1).q50 || 0;
-  const h4 = getHorizonForecast(d, 4).q50 || 0;
-  const diff = h4 - h1;
-  const pct = h1 > 0 ? (diff / h1) * 100 : 0;
-  if (pct > 5) return `<span class="text-error font-bold" title="Sube hacia +4 sem (${Math.round(h1)} → ${Math.round(h4)})">↑ +${Math.round(pct)}%</span>`;
-  if (pct < -5) return `<span class="text-emerald-600 font-bold" title="Baja hacia +4 sem (${Math.round(h1)} → ${Math.round(h4)})">↓ ${Math.round(pct)}%</span>`;
-  return `<span class="text-on-surface-variant" title="Estable hacia +4 sem (${Math.round(h1)} → ${Math.round(h4)})">→ Estable</span>`;
 }
 
 function renderTable() {
@@ -225,8 +260,7 @@ function renderTable() {
             </span>
           </td>
           <td class="py-2.5 px-2 text-right tabular-nums font-bold text-on-surface">${Math.round(f.q50 || 0)}</td>
-          <td class="py-2.5 px-2 text-right tabular-nums text-on-surface-variant">${Number(f.tasa_q50 || 0).toFixed(1)}</td>
-          <td class="py-2.5 px-3 text-center text-[11px] tabular-nums">${trendBadge(d)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums text-on-surface-variant">${Number(f.tasa_q50 || 0).toFixed(1)}</td>
         </tr>`;
     })
     .join('');
