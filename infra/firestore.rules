@@ -1,0 +1,36 @@
+rules_version = '2';
+
+// VectorIQ · reglas de Firestore.
+// Escrituras: ningún cliente. Las hacen el detector (Cloud Run) y el job del semáforo con su cuenta
+// de servicio, que no pasa por estas reglas.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function autenticado() {
+      return request.auth != null;
+    }
+
+    // Semáforo por distrito: lo leen la app y el panel, los dos con Auth anónimo.
+    match /pronosticos/{ubigeo} {
+      allow read: if autenticado();
+      allow write: if false;
+    }
+
+    match /meta/{doc} {
+      allow read: if autenticado();
+      allow write: if false;
+    }
+
+    // Detecciones: tienen lat/lng exactos de casas, así que ningún cliente las lee.
+    // El panel usa GET /api/v1/map/quadrants del detector (agregado, 3 decimales).
+    match /detecciones_acusticas/{id} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // Todo lo demás cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
