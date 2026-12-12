@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
@@ -117,7 +118,25 @@ internal class AcousticRecorder : Service() {
         val encoding = AudioFormat.ENCODING_PCM_16BIT
         val minimum = AudioRecord.getMinBufferSize(sampleRate, channel, encoding)
         check(minimum > 0)
-        val recorder = AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate, channel, encoding, maxOf(minimum, 3200))
+        val audioManager = getSystemService(AudioManager::class.java)
+        val sources = buildList {
+            if (audioManager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true") {
+                add(MediaRecorder.AudioSource.UNPROCESSED)
+            }
+            add(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            add(MediaRecorder.AudioSource.MIC)
+        }
+        val recorder = sources.firstNotNullOfOrNull { source ->
+            val candidate = runCatching {
+                AudioRecord(source, sampleRate, channel, encoding, maxOf(minimum, 3200))
+            }.getOrNull() ?: return@firstNotNullOfOrNull null
+            if (candidate.state == AudioRecord.STATE_INITIALIZED) {
+                candidate
+            } else {
+                candidate.release()
+                null
+            }
+        } ?: error("No audio input available")
         try {
             check(!capture.cancelled && recorder.state == AudioRecord.STATE_INITIALIZED)
             recorder.startRecording()

@@ -290,7 +290,7 @@ class MobileShell extends ConsumerWidget {
                       onTap: () => context.go('/sin-conexion'),
                       child: Pill(
                         online
-                            ? 'Modo local · demostración'
+                            ? 'Con conexión'
                             : 'Sin conexión · todo funciona',
                         icon: online ? Icons.circle : Icons.signal_wifi_off,
                         color: muted,

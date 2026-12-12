@@ -49,6 +49,13 @@ enum AcousticStatus {
   const AcousticStatus(this.code, this.title, this.icon, this.guidance);
   final String code, title, guidance;
   final IconData icon;
+
+  String get remoteTitle => switch (this) {
+    confirmed => 'Se detectó un zumbido compatible con Aedes',
+    inconclusive => 'El modelo no pudo confirmar la detección',
+    rejectedNoise => 'No se detectó Aedes en esta grabación',
+    nonTarget => 'Se detectó otro tipo de zumbido',
+  };
 }
 
 class AcousticResult {
@@ -57,11 +64,13 @@ class AcousticResult {
     required this.demo,
     this.confidence,
     this.advice,
+    this.windowAgreement,
   });
   final AcousticStatus status;
   final bool demo;
   final double? confidence;
   final String? advice;
+  final ({int matched, int total})? windowAgreement;
 
   factory AcousticResult.fromJson(
     Map<String, dynamic> json, {
@@ -73,6 +82,7 @@ class AcousticResult {
     if (status == null) throw const FormatException('Estado acústico inválido');
     final confidence = json['confidence'];
     final advice = json['advice'];
+    final matched = json['windows_matched'], total = json['windows_total'];
     return AcousticResult(
       status,
       demo: demo,
@@ -81,6 +91,14 @@ class AcousticResult {
           : null,
       advice: advice is String && advice.trim().isNotEmpty
           ? advice.trim()
+          : null,
+      windowAgreement:
+          matched is int &&
+              total is int &&
+              total > 0 &&
+              matched >= 0 &&
+              matched <= total
+          ? (matched: matched, total: total)
           : null,
     );
   }
@@ -198,6 +216,7 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
   DemoBuzz? demoBuzz;
   String? progress, error, localNotice;
   AcousticResult? result;
+  Uint8List? recordingBytes;
   http.Client? client;
 
   @override
@@ -247,6 +266,7 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
       progress = 'Preparando la grabación…';
       result = null;
       demoBuzz = null;
+      recordingBytes = null;
       localNotice = null;
       error = null;
       showSettings = false;
@@ -287,7 +307,8 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
         }
         setState(() => progress = 'Buscando distrito por GPS…');
         position = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
+          locationSettings: AndroidSettings(
+            forceLocationManager: true,
             timeLimit: Duration(seconds: 12),
           ),
         );
@@ -318,15 +339,19 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
       });
       final bytes = await _microphone.invokeMethod<Uint8List>('record');
       if (!mounted) return;
-      setState(() => recording = false);
       if (bytes == null || bytes.length <= 44) {
         throw const _AcousticFailure('El micrófono no produjo una grabación.');
       }
+      setState(() {
+        recording = false;
+        recordingBytes = bytes;
+      });
       if (!send) {
         final detected = analyzeDemoBuzz(bytes);
         setState(() {
           demoBuzz = detected;
-          localNotice = 'Grabación analizada y descartada en el dispositivo.';
+          localNotice =
+              'Audio analizado en el dispositivo. Se descarta al salir.';
         });
         return;
       }
@@ -395,6 +420,18 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
     }
   }
 
+  Future<void> _playRecording() async {
+    final bytes = recordingBytes;
+    if (bytes == null) return;
+    try {
+      await _demoSound.invokeMethod<void>('playRecording', bytes);
+    } catch (_) {
+      if (mounted) {
+        setState(() => error = 'No se pudo reproducir la grabación.');
+      }
+    }
+  }
+
   Future<void> _enableRecordingNotifications() async {
     try {
       final permission = await MobilePermissions.request(
@@ -442,6 +479,11 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
                 'Inicia la grabación aquí. Puedes minimizar la app durante los cuatro segundos. Al terminar, el micrófono se apaga.',
                 style: mobileBody(context),
               ),
+              if (sending)
+                Text(
+                  'Cuando aparezca Grabando, acerca el teléfono al sonido. El modelo devolverá el resultado al terminar.',
+                  style: mobileBody(context),
+                ),
               const SizedBox(height: 10),
               if (availability.isLoading) const LinearProgressIndicator(),
               if (mode != null)
@@ -467,6 +509,7 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
                           result = null;
                           demoBuzz = null;
                           localNotice = null;
+                          recordingBytes = null;
                         }),
                   child: Text(
                     sending
@@ -578,6 +621,42 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
                   DemoBuzz.quiet => 'No se captó sonido suficiente',
                 }, style: mobileTitle(context, 17)),
               ],
+              if (result case final value?) ...[
+                const SizedBox(height: 12),
+                Pill(value.demo ? 'Ejemplo' : 'Resultado del modelo remoto'),
+                const SizedBox(height: 6),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    value.demo ? value.status.title : value.status.remoteTitle,
+                    style: mobileTitle(context, 20),
+                  ),
+                ),
+                if (value.confidence case final score?)
+                  Text(
+                    '${value.demo ? 'Confianza del ejemplo' : 'Confianza de la clasificación'} · ${(score * 100).round()}%',
+                    style: mobileBody(context, 12),
+                  ),
+                if (!value.demo)
+                  if (value.windowAgreement case final agreement?)
+                    Text(
+                      'Coincidencia de la clase principal · ${agreement.matched} de ${agreement.total} segmentos',
+                      style: mobileBody(context, 12),
+                    ),
+              ],
+              if (recordingBytes != null && !busy)
+                OutlinedButton.icon(
+                  onPressed: _playRecording,
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('Reproducir mi grabación'),
+                ),
+              if (result case final value?) ...[
+                const SizedBox(height: 6),
+                Text(
+                  value.advice ?? value.status.guidance,
+                  style: mobileBody(context),
+                ),
+              ],
             ],
           ),
         ),
@@ -605,31 +684,6 @@ class _AcousticPageState extends ConsumerState<AcousticPage> {
             ],
           ),
         ),
-        if (result case final value?) ...[
-          const SizedBox(height: 12),
-          MobileCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                IconTile(value.status.icon),
-                const SizedBox(height: 8),
-                if (value.demo) const Pill('Demostración'),
-                const SizedBox(height: 6),
-                Text(value.status.title, style: mobileTitle(context, 20)),
-                const SizedBox(height: 6),
-                Text(
-                  value.advice ?? value.status.guidance,
-                  style: mobileBody(context),
-                ),
-                if (value.confidence case final score?)
-                  Text(
-                    'Confianza del detector: ${(score * 100).round()}%',
-                    style: mobileBody(context, 12),
-                  ),
-              ],
-            ),
-          ),
-        ],
       ],
     );
   }

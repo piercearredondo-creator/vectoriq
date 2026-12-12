@@ -33,9 +33,20 @@ void main() {
     for (final status in AcousticStatus.values) {
       final result = AcousticResult.fromJson({
         'status': status.code,
+        'windows_matched': 3,
+        'windows_total': 4,
       }, demo: false);
       expect(result.status, status);
+      expect(result.windowAgreement, (matched: 3, total: 4));
     }
+    expect(
+      AcousticResult.fromJson({
+        'status': 'inconclusive',
+        'windows_matched': 5,
+        'windows_total': 4,
+      }, demo: false).windowAgreement,
+      isNull,
+    );
     expect(
       () => AcousticResult.fromJson({'status': 'unknown'}, demo: false),
       throwsFormatException,

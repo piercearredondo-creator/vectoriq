@@ -2,6 +2,7 @@ package com.example.vector_iq
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.media.MediaDataSource
 import android.media.MediaPlayer
 import android.os.Build
 import io.flutter.FlutterInjector
@@ -28,15 +29,20 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vectoriq/demo_sound")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "play" -> {
+                    "play", "playRecording" -> {
                         stopDemoSound()
                         val player = MediaPlayer()
                         demoPlayer = player
                         try {
-                            val key = FlutterInjector.instance().flutterLoader()
-                                .getLookupKeyForAsset("assets/zumbido_demo.wav")
-                            assets.openFd(key).use { source ->
-                                player.setDataSource(source.fileDescriptor, source.startOffset, source.length)
+                            if (call.method == "playRecording") {
+                                val recording = call.arguments as ByteArray
+                                player.setDataSource(RecordingSource(recording))
+                            } else {
+                                val key = FlutterInjector.instance().flutterLoader()
+                                    .getLookupKeyForAsset("assets/zumbido_demo.wav")
+                                assets.openFd(key).use { source ->
+                                    player.setDataSource(source.fileDescriptor, source.startOffset, source.length)
+                                }
                             }
                             player.setOnCompletionListener { stopDemoSound() }
                             player.prepare()
@@ -44,7 +50,7 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         } catch (_: Exception) {
                             stopDemoSound()
-                            result.error("playback_failed", "No se pudo reproducir la muestra.", null)
+                            result.error("playback_failed", "No se pudo reproducir el audio.", null)
                         }
                     }
                     "stop" -> {
@@ -108,6 +114,21 @@ class MainActivity : FlutterActivity() {
     private fun stopDemoSound() {
         demoPlayer?.release()
         demoPlayer = null
+    }
+
+    private class RecordingSource(private val bytes: ByteArray) : MediaDataSource() {
+        override fun getSize(): Long = bytes.size.toLong()
+
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+            if (size == 0) return 0
+            if (position < 0 || position >= bytes.size) return -1
+            val start = position.toInt()
+            val count = minOf(size, bytes.size - start)
+            bytes.copyInto(buffer, offset, start, start + count)
+            return count
+        }
+
+        override fun close() = Unit
     }
 
     private fun status(access: Access): String {
