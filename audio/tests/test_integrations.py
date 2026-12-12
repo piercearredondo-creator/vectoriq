@@ -127,3 +127,62 @@ def test_cuadrantes_agrupa_a_3_decimales():
     assert cells[0] == {"lat": -12.1, "lng": -77.0, "count": 1,
                         "last_seen": DET["timestamp"], "district": "San Juan de Lurigancho"}
     assert cells[1]["count"] == 2 and cells[1]["last_seen"] == "2026-12-12T15:00:00-05:00"
+
+
+# ---------- CORS del panel ----------
+
+@pytest.mark.parametrize("origin", [
+    "https://gdp-event-rhgdh4.web.app",
+    "https://gdp-event-rhgdh4.firebaseapp.com",
+    "http://localhost",
+    "http://localhost:5173",
+])
+def test_cors_permite_panel(origin):
+    assert it.cors_origin_allowed(origin)
+
+
+@pytest.mark.parametrize("origin", [
+    "https://otro.web.app",
+    "https://gdp-event-rhgdh4.web.app.evil.com",
+    "http://localhost.evil.com",
+    "https://localhost:5173",
+    "",
+])
+def test_cors_rechaza_otros(origin):
+    assert not it.cors_origin_allowed(origin)
+
+
+# ---------- modelo desde Cloud Storage ----------
+
+def test_modelo_sin_gcs_usa_local(tmp_path):
+    local = tmp_path / "audio_rf.joblib"
+    def no_llamar(*_):
+        raise AssertionError("no debe bajar nada")
+    assert it.resolve_model_path("", local, tmp_path / "cache", downloader=no_llamar) == local
+
+
+def test_modelo_gcs_baja_y_usa_copia(tmp_path):
+    llamadas = []
+    def bajar(bucket, blob, destino):
+        llamadas.append((bucket, blob))
+        Path(destino).write_bytes(b"modelo")
+    p = it.resolve_model_path("gs://gdp-datos/modelo/audio_rf.joblib", tmp_path / "local.joblib",
+                              tmp_path / "cache", downloader=bajar)
+    assert llamadas == [("gdp-datos", "modelo/audio_rf.joblib")]
+    assert p.read_bytes() == b"modelo" and p.parent == tmp_path / "cache"
+
+
+def test_modelo_gcs_falla_usa_local(tmp_path):
+    local = tmp_path / "audio_rf.joblib"
+    local.write_bytes(b"local")
+    def falla(*_):
+        raise OSError("sin red")
+    assert it.resolve_model_path("gs://b/m.joblib", local, tmp_path / "cache", downloader=falla) == local
+
+
+@pytest.mark.parametrize("uri", ["https://storage/b/m.joblib", "gs://", "gs://solo-bucket"])
+def test_modelo_gcs_uri_invalida_usa_local(tmp_path, uri):
+    local = tmp_path / "audio_rf.joblib"
+    def no_llamar(*_):
+        raise AssertionError("no debe bajar nada")
+    assert it.resolve_model_path(uri, local, tmp_path / "cache", downloader=no_llamar) == local

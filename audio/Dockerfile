@@ -5,7 +5,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libsndfi
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY audio_core.py integrations.py audio_service.py ./
-COPY models/audio_rf.joblib models/audio_rf.joblib
+# Copia el código y, si existe, models/audio_rf.joblib (.gcloudignore deja fuera tests, datos y audios).
+# Sin modelo local, definir MODEL_GCS_URI=gs://<bucket>/modelo/audio_rf.joblib al desplegar.
+COPY . .
 ENV STORE=firestore PORT=8080
 CMD exec uvicorn audio_service:app --host 0.0.0.0 --port ${PORT}

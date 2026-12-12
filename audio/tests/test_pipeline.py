@@ -98,6 +98,11 @@ def test_entrena_y_clasifica_por_api(tmp_path, monkeypatch):
     assert r.json()["status"] == "rejected_noise"
     assert r.json()["advice_model"] == "fijo"  # el ruido no gasta llamadas al modelo
 
+    r = client.get("/api/v1/map/quadrants", headers={"Origin": "https://gdp-event-rhgdh4.web.app"})
+    assert r.headers["access-control-allow-origin"] == "https://gdp-event-rhgdh4.web.app"
+    r = client.get("/api/v1/map/quadrants", headers={"Origin": "https://otro.web.app"})
+    assert "access-control-allow-origin" not in r.headers
+
     cells = client.get("/api/v1/map/quadrants").json()
     assert cells == [{"lat": -12.005, "lng": -77.008, "count": 1,
                       "last_seen": det["timestamp"], "district": "San Juan de Lurigancho"}]

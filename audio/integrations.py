@@ -22,6 +22,20 @@ LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "15"))
 COLLECTION = "detecciones_acusticas"
 
 
+# ---------- CORS: orígenes del panel web ----------
+
+# Panel en Firebase Hosting y localhost (cualquier puerto) para desarrollo. Solo se usa en GET.
+CORS_ORIGIN_REGEX = os.getenv(
+    "CORS_ORIGIN_REGEX",
+    r"https://gdp-event-rhgdh4\.(web\.app|firebaseapp\.com)|http://localhost(:\d+)?",
+)
+
+
+def cors_origin_allowed(origin: str) -> bool:
+    import re
+    return re.fullmatch(CORS_ORIGIN_REGEX, origin or "") is not None
+
+
 # ---------- token de Firebase ----------
 
 class AuthError(Exception):
@@ -135,6 +149,36 @@ def advise(det: dict, risk_level: str | None,
         except Exception as e:
             log.warning("%s falló: %s", name, e)
     return {"text": FIXED_ADVICE[det["status"]], "model": "fijo"}
+
+
+# ---------- modelo desde Cloud Storage ----------
+
+def gcs_download(bucket: str, blob: str, destino: Path) -> None:
+    from google.cloud import storage
+
+    storage.Client(project=PROJECT or None).bucket(bucket).blob(blob).download_to_filename(str(destino))
+
+
+def resolve_model_path(gcs_uri: str, local: Path, cache_dir: Path,
+                       downloader: Callable[[str, str, Path], None] = gcs_download) -> Path:
+    """Con MODEL_GCS_URI=gs://bucket/ruta.joblib baja el modelo a cache_dir y usa esa copia.
+    Sin URI, con URI inválida o si la descarga falla, usa el modelo local (MODEL_PATH)."""
+    local = Path(local)
+    if not gcs_uri:
+        return local
+    bucket, _, blob = gcs_uri.removeprefix("gs://").partition("/")
+    if not gcs_uri.startswith("gs://") or not bucket or not blob:
+        log.warning("MODEL_GCS_URI inválida (%s): uso %s", gcs_uri, local)
+        return local
+    destino = Path(cache_dir) / Path(blob).name
+    try:
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        downloader(bucket, blob, destino)
+        log.info("Modelo bajado de %s", gcs_uri)
+        return destino
+    except Exception as e:
+        log.warning("No se pudo bajar %s (%s): uso %s", gcs_uri, e, local)
+        return local
 
 
 # ---------- almacenamiento ----------

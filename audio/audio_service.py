@@ -12,9 +12,11 @@ Endpoints:
 
 Variables de entorno:
     MODEL_PATH       modelo entrenado (default models/audio_rf.joblib)
+    MODEL_GCS_URI    opcional, gs://bucket/modelo/audio_rf.joblib: se baja al arrancar; si falla, usa MODEL_PATH
     STORE            jsonl (default, local) | firestore (Cloud Run)
     DETECTIONS_LOG   archivo JSONL si STORE=jsonl (default data/detections.jsonl)
     AUTH_DISABLED    1 = no pide token de Firebase (solo para pruebas locales)
+    CORS_ORIGIN_REGEX  orígenes del panel web que pueden leer el mapa (default: Hosting + localhost)
     GOOGLE_CLOUD_PROJECT, GEMINI_MODEL, GEMMA_MODEL, LLM_TIMEOUT_S   ver integrations.py
 """
 from __future__ import annotations
@@ -30,6 +32,7 @@ from typing import Literal, Optional
 import joblib
 import numpy as np
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 import audio_core as ac
@@ -38,12 +41,16 @@ import integrations as it
 LIMA_TZ = timezone(timedelta(hours=-5))  # Perú no tiene horario de verano
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MODEL_PATH = Path(os.getenv("MODEL_PATH", "models/audio_rf.joblib"))
+MODEL_GCS_URI = os.getenv("MODEL_GCS_URI", "")
+MODEL_CACHE_DIR = Path(tempfile.gettempdir()) / "vectoriq_model"
 AUTH_DISABLED = os.getenv("AUTH_DISABLED") == "1"
 
 log = logging.getLogger("audio_service")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 app = FastAPI(title="VectorIQ · detector acústico", version="0.2.0")
+# el panel web (navegador) solo lee /api/v1/map/quadrants; la APK no necesita CORS
+app.add_middleware(CORSMiddleware, allow_origin_regex=it.CORS_ORIGIN_REGEX, allow_methods=["GET"])
 _bundle: dict | None = None
 store = it.make_store()
 CALLERS = it.DEFAULT_CALLERS   # las pruebas lo reemplazan por dobles
@@ -81,9 +88,10 @@ def current_user(authorization: Optional[str] = Header(default=None)) -> str:
 def get_model() -> dict:
     global _bundle
     if _bundle is None:
-        if not MODEL_PATH.exists():
-            raise HTTPException(503, f"No hay modelo en {MODEL_PATH}. Corre train_audio.py primero.")
-        _bundle = joblib.load(MODEL_PATH)
+        path = it.resolve_model_path(MODEL_GCS_URI, MODEL_PATH, MODEL_CACHE_DIR)
+        if not path.exists():
+            raise HTTPException(503, f"No hay modelo en {path}. Corre train_audio.py o define MODEL_GCS_URI.")
+        _bundle = joblib.load(path)
     return _bundle
 
 
@@ -115,7 +123,17 @@ def save(det: Detection) -> bool:
 
 @app.get("/health")
 def health():
-    return {"ok": True, "model": MODEL_PATH.exists(), "store": type(store).__name__, "auth": not AUTH_DISABLED}
+    return {"ok": True, "model": _bundle is not None or MODEL_PATH.exists(), "model_gcs": bool(MODEL_GCS_URI),
+            "store": type(store).__name__, "auth": not AUTH_DISABLED}
+
+
+@app.on_event("startup")
+def _cargar_modelo():
+    """Baja/carga el modelo al arrancar para que la primera grabación no espere; si no hay, /classify da 503."""
+    try:
+        get_model()
+    except HTTPException as e:
+        log.warning("Arranque sin modelo: %s", e.detail)
 
 
 @app.post("/api/v1/audio/classify", response_model=ClassifyResponse)
