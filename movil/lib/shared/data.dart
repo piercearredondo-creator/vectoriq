@@ -34,6 +34,7 @@ const prevention = [
 class District {
   const District(this.id, this.name, this.polygons);
   final String id, name;
+  String get ubigeo => id;
   final List<List<List<LatLng>>> polygons;
   int get code => int.parse(id.substring(4));
   int get score => switch (code) {
@@ -89,10 +90,9 @@ bool _inside(LatLng point, List<LatLng> ring) {
   return inside;
 }
 
-final districtsProvider = FutureProvider<List<District>>((ref) async {
-  final data = jsonDecode(
-    await rootBundle.loadString('assets/lima.geojson'),
-  ) as Map<String, dynamic>;
+Future<List<District>> loadDistricts(String asset) async {
+  final data =
+      jsonDecode(await rootBundle.loadString(asset)) as Map<String, dynamic>;
   return (data['features'] as List).map((entry) {
     final props = entry['properties'];
     final geometry = entry['geometry'];
@@ -101,8 +101,8 @@ final districtsProvider = FutureProvider<List<District>>((ref) async {
         ? [coordinates]
         : coordinates;
     return District(
-      props['id'].toString(),
-      props['name'] as String,
+      (props['ubigeo'] ?? props['id']).toString(),
+      (props['nombre'] ?? props['name']) as String,
       polygons
           .map(
             (polygon) => (polygon as List)
@@ -121,7 +121,11 @@ final districtsProvider = FutureProvider<List<District>>((ref) async {
           .toList(),
     );
   }).toList()..sort((a, b) => a.name.compareTo(b.name));
-});
+}
+
+final districtsProvider = FutureProvider<List<District>>(
+  (ref) => loadDistricts('assets/lima.geojson'),
+);
 
 const types = [
   'Tanque',

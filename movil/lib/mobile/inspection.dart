@@ -319,6 +319,14 @@ class _InspectionCameraState extends State<InspectionCamera>
                       ),
                       child: const Text('Administrar permisos'),
                     ),
+                  if (controller == null)
+                    FilledButton.tonalIcon(
+                      onPressed: processing || waiting
+                          ? null
+                          : () => context.push('/revisar/zumbido'),
+                      icon: const Icon(Icons.mic_none),
+                      label: const Text('Escuchar zumbido'),
+                    ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [

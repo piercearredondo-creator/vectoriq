@@ -15,6 +15,7 @@ import 'history.dart';
 import 'permissions.dart';
 import 'mobile_home.dart';
 import 'onboarding.dart';
+import 'acoustic.dart';
 
 final connection = StreamProvider<bool>((ref) async* {
   final connectivity = Connectivity();
@@ -26,7 +27,12 @@ final connection = StreamProvider<bool>((ref) async* {
 
 enum PlaceMode { demo, located, manual, unavailable, outside }
 
-typedef Place = ({String? name, PlaceMode mode, DateTime? saved});
+typedef Place = ({
+  String? name,
+  String? ubigeo,
+  PlaceMode mode,
+  DateTime? saved,
+});
 final placeProvider = NotifierProvider<PlaceController, Place>(
   PlaceController.new,
 );
@@ -37,9 +43,15 @@ class PlaceController extends Notifier<Place> {
     final box = ref.read(boxProvider);
     final name = box.get('district') as String?;
     return name == null
-        ? (name: sampleDistrict, mode: PlaceMode.demo, saved: null)
+        ? (
+            name: sampleDistrict,
+            ubigeo: sampleDistrictId,
+            mode: PlaceMode.demo,
+            saved: null,
+          )
         : (
             name: name,
+            ubigeo: box.get('districtUbigeo') as String?,
             mode: box.get('districtManual') == true
                 ? PlaceMode.manual
                 : PlaceMode.located,
@@ -50,7 +62,12 @@ class PlaceController extends Notifier<Place> {
   }
 
   Future<String?> locate() async {
-    const unknown = (name: null, mode: PlaceMode.unavailable, saved: null);
+    const unknown = (
+      name: null,
+      ubigeo: null,
+      mode: PlaceMode.unavailable,
+      saved: null,
+    );
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         state = unknown;
@@ -73,16 +90,27 @@ class PlaceController extends Notifier<Place> {
           .where((d) => d.contains(LatLng(p.latitude, p.longitude)))
           .firstOrNull;
       if (district == null) {
-        state = (name: null, mode: PlaceMode.outside, saved: null);
+        state = (
+          name: null,
+          ubigeo: null,
+          mode: PlaceMode.outside,
+          saved: null,
+        );
         return null;
       }
       final now = DateTime.now();
       await ref.read(boxProvider).putAll({
         'district': district.name,
+        'districtUbigeo': district.ubigeo,
         'districtManual': false,
         'districtUpdated': now.toIso8601String(),
       });
-      state = (name: district.name, mode: PlaceMode.located, saved: now);
+      state = (
+        name: district.name,
+        ubigeo: district.ubigeo,
+        mode: PlaceMode.located,
+        saved: now,
+      );
       return null;
     } catch (_) {
       state = unknown;
@@ -92,9 +120,15 @@ class PlaceController extends Notifier<Place> {
 
   void select(District district) {
     final now = DateTime.now();
-    state = (name: district.name, mode: PlaceMode.manual, saved: now);
+    state = (
+      name: district.name,
+      ubigeo: district.ubigeo,
+      mode: PlaceMode.manual,
+      saved: now,
+    );
     ref.read(boxProvider).putAll({
       'district': district.name,
+      'districtUbigeo': district.ubigeo,
       'districtManual': true,
       'districtUpdated': now.toIso8601String(),
     });
@@ -117,6 +151,7 @@ GoRouter _createRouter(bool showPermissionIntro, bool showWelcome) => GoRouter(
       routes: [
         _route('/', const MobileHome()),
         _route('/revisar', const InspectionCamera()),
+        _route('/revisar/zumbido', const AcousticPage()),
         GoRoute(
           path: '/revisar/resultado',
           pageBuilder: (context, state) => _page(

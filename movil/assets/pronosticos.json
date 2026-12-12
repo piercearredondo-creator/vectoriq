@@ -1,0 +1,12 @@
+{
+  "_nota": "EJEMPLO para desarrollar el panel y la app. Los números NO son datos reales. Mismo formato que escribe job_semaforo/semaforo.py (--salida json).",
+  "pronosticos": {
+    "150132": {"ubigeo": "150132", "distrito": "San Juan de Lurigancho", "anio": 2025, "semana": 12, "nivel": "rojo",     "casos": 150, "tasa_100k": 12.9, "alerta_inundacion": true,  "actualizado": "2026-12-12T12:00:00-05:00"},
+    "150135": {"ubigeo": "150135", "distrito": "San Martín de Porres",   "anio": 2025, "semana": 12, "nivel": "naranja",  "casos": 60,  "tasa_100k": 7.8,  "alerta_inundacion": false, "actualizado": "2026-12-12T12:00:00-05:00"},
+    "150110": {"ubigeo": "150110", "distrito": "Comas",                  "anio": 2025, "semana": 12, "nivel": "amarillo", "casos": 10,  "tasa_100k": 1.8,  "alerta_inundacion": false, "actualizado": "2026-12-12T12:00:00-05:00"},
+    "150122": {"ubigeo": "150122", "distrito": "Miraflores",             "anio": 2025, "semana": 12, "nivel": "verde",    "casos": 0,   "tasa_100k": 0.0,  "alerta_inundacion": false, "actualizado": "2026-12-12T12:00:00-05:00"}
+  },
+  "meta": {"ultima_corrida": {"anio": 2025, "semana": 12, "distritos": 4, "fuente": "ejemplo",
+           "niveles": {"verde": 1, "amarillo": 1, "naranja": 1, "rojo": 1},
+           "umbral_tasa": 12, "corte_naranja": 6.0, "corte_rojo": 12, "actualizado": "2026-12-12T12:00:00-05:00"}}
+}

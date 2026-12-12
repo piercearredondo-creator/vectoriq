@@ -1,4 +1,3 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../shared/data.dart';
 import '../shared/design.dart';
 import 'community.dart';
+import 'forecast_data.dart';
 import 'mobile.dart';
 
 class MobileHome extends ConsumerStatefulWidget {
@@ -92,10 +92,17 @@ class _MobileHomeState extends ConsumerState<MobileHome> {
     final online = ref.watch(connection).asData?.value ?? false;
     final districts = ref.watch(districtsProvider);
     final loaded = districts.asData?.value ?? const <District>[];
-    final current = loaded.where((d) => d.name == place.name).firstOrNull;
-    final demo = place.mode == PlaceMode.demo;
-    final score = demo ? 72 : current?.score;
-    final risk = demo ? Risk.high : current?.risk;
+    final current = loaded
+        .where(
+          (d) => place.ubigeo == null
+              ? d.name == place.name
+              : d.ubigeo == place.ubigeo,
+        )
+        .firstOrNull;
+    final forecasts = ref.watch(mobileForecastsProvider);
+    final data = forecasts.asData?.value;
+    final byDistrict = data?.districts ?? const <String, DistrictForecast>{};
+    final forecast = byDistrict[place.ubigeo ?? current?.ubigeo];
     return MobilePage(
       padding: EdgeInsets.zero,
       children: [
@@ -110,16 +117,25 @@ class _MobileHomeState extends ConsumerState<MobileHome> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (districts.isLoading && !demo && place.name != null)
+              if (place.name != null &&
+                  (districts.isLoading || forecasts.isLoading))
                 const MobileSkeleton()
-              else if (districts.hasError && !demo)
+              else if (districts.hasError)
                 MobileFailure(retry: () => ref.invalidate(districtsProvider))
-              else if (score != null && risk != null) ...[
-                _RiskCard(score: score, risk: risk),
+              else if (place.name != null && forecasts.hasError)
+                MobileFailure(
+                  message: 'No se pudieron cargar los pronósticos.',
+                  retry: () {
+                    ref.invalidate(mobileFirebaseProvider);
+                    ref.invalidate(mobileForecastsProvider);
+                  },
+                )
+              else if (forecast != null && data != null) ...[
+                ForecastCard(forecast: forecast, data: data),
                 const SizedBox(height: 9),
-                _TrendCard(score: score, risk: risk),
-                const SizedBox(height: 9),
-                _Forecast(risk: risk),
+                const _UnavailableForecastSeries(),
+              ] else if (place.name != null) ...[
+                const _MissingForecast(),
               ] else
                 MobileCard(
                   child: Column(
@@ -134,7 +150,7 @@ class _MobileHomeState extends ConsumerState<MobileHome> {
                         style: mobileTitle(context, 19),
                       ),
                       Text(
-                        'Selecciona un distrito para consultar el escenario de demostración.',
+                        'Selecciona un distrito para consultar el pronóstico disponible.',
                         style: mobileBody(context),
                       ),
                       TextButton(
@@ -174,6 +190,7 @@ class _MobileHomeState extends ConsumerState<MobileHome> {
                                 child: DistrictMap(
                                   districts: loaded,
                                   selected: current,
+                                  forecasts: byDistrict,
                                 ),
                               ),
                             Positioned(
@@ -196,6 +213,11 @@ class _MobileHomeState extends ConsumerState<MobileHome> {
                     ),
                     const SizedBox(height: 7),
                     const RiskLegend(),
+                    if (data?.demo == true)
+                      Text(
+                        'Datos de demostración',
+                        style: mobileBody(context, 11),
+                      ),
                   ],
                 ),
               ),
@@ -366,289 +388,116 @@ class _Hero extends StatelessWidget {
   );
 }
 
-class _RiskCard extends StatelessWidget {
-  const _RiskCard({required this.score, required this.risk});
-  final int score;
-  final Risk risk;
+class ForecastCard extends StatelessWidget {
+  const ForecastCard({super.key, required this.forecast, required this.data});
+  final DistrictForecast forecast;
+  final Forecasts data;
+
+  @override
+  Widget build(BuildContext context) {
+    final level = forecast.level;
+    final fecha = forecast.updated.toUtc().subtract(const Duration(hours: 5));
+    String two(int value) => value.toString().padLeft(2, '0');
+    final date =
+        '${two(fecha.day)}/${two(fecha.month)}/${fecha.year} · ${two(fecha.hour)}:${two(fecha.minute)} (Lima)';
+    return MobileCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Riesgo de dengue · SE ${forecast.week}',
+            style: mobileTitle(context, 18),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                width: 91,
+                height: 91,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: level.tint,
+                  border: Border.all(color: level.color, width: 3),
+                ),
+                child: Icon(
+                  Icons.monitor_heart_outlined,
+                  color: level.color,
+                  size: 32,
+                ),
+              ),
+              const SizedBox(width: 15),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    level.badge(),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${forecast.cases} casos',
+                      style: mobileTitle(context, 17),
+                    ),
+                    Text(
+                      '${forecast.rate} por 100 000 habitantes',
+                      style: mobileBody(context, 12),
+                    ),
+                    Text(
+                      'Semana ${forecast.week} de ${forecast.year}',
+                      style: mobileBody(context, 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text('Actualizado: $date', style: mobileBody(context, 11)),
+          if (forecast.floodAlert)
+            Text('Alerta de inundación', style: mobileBody(context, 12)),
+          if (data.demo) const Pill('Datos de demostración'),
+          if (data.cached) const Pill('Última copia guardada'),
+        ],
+      ),
+    );
+  }
+}
+
+class _MissingForecast extends StatelessWidget {
+  const _MissingForecast();
   @override
   Widget build(BuildContext context) => MobileCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Riesgo de dengue (SE 49)',
-                style: mobileTitle(context, 18),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Acerca del riesgo',
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Índice de demostración'),
-                  content: const Text(
-                    'La escala de 0 a 100 ilustra un escenario local. Las cifras son simuladas.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Entendido'),
-                    ),
-                  ],
-                ),
-              ),
-              icon: const Icon(Icons.info_outline, size: 20),
-            ),
-          ],
+        Text(
+          'Sin pronóstico para este distrito',
+          style: mobileTitle(context, 17),
         ),
-        const SizedBox(height: 3),
-        Row(
-          children: [
-            Semantics(
-              label: 'Índice de riesgo $score de 100',
-              child: ExcludeSemantics(
-                child: SizedBox(
-                  width: 104,
-                  height: 104,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox.square(
-                        dimension: 101,
-                        child: CircularProgressIndicator(
-                          value: score / 100,
-                          strokeWidth: 11,
-                          strokeCap: StrokeCap.round,
-                          color: risk.fill,
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest,
-                        ),
-                      ),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('$score', style: mobileTitle(context, 31)),
-                          Text('/100', style: mobileBody(context, 12)),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 15),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Pill(
-                    'Riesgo ${risk.label}',
-                    icon: Icons.warning_amber_rounded,
-                    color: risk.ink,
-                    background: risk.tint,
-                  ),
-                  const SizedBox(height: 7),
-                  Text(switch (risk) {
-                    Risk.high =>
-                      'Revisa recipientes y elimina el agua acumulada.',
-                    Risk.medium => 'Mantén tapados los depósitos de agua.',
-                    Risk.low => 'Continúa con las acciones preventivas.',
-                  }, style: mobileBody(context, 13)),
-                ],
-              ),
-            ),
-          ],
+        Text(
+          'El distrito se muestra en gris en el mapa.',
+          style: mobileBody(context),
         ),
       ],
     ),
   );
 }
 
-class _TrendCard extends StatelessWidget {
-  const _TrendCard({required this.score, required this.risk});
-  final int score;
-  final Risk risk;
+class _UnavailableForecastSeries extends StatelessWidget {
+  const _UnavailableForecastSeries();
   @override
-  Widget build(BuildContext context) {
-    final points = [
-      for (final (i, factor) in [
-        .38,
-        .55,
-        .64,
-        .72,
-        .89,
-        .93,
-        .95,
-        1.0,
-      ].indexed)
-        FlSpot(i.toDouble(), score * factor),
-    ];
-    return MobileCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Tendencia de riesgo',
-                  style: mobileTitle(context, 16),
-                ),
-              ),
-              Pill(
-                'En aumento',
-                icon: Icons.trending_up,
-                color: risk.ink,
-                background: risk.tint,
-              ),
-            ],
-          ),
-          Text(
-            'Últimas 8 semanas · demostración',
-            style: mobileBody(context, 11),
-          ),
-          const SizedBox(height: 10),
-          Semantics(
-            label:
-                'Gráfico simulado de ocho semanas, de ${points.first.y.round()} a $score puntos.',
-            child: SizedBox(
-              height: 116,
-              child: LineChart(
-                LineChartData(
-                  minY: 0,
-                  maxY: 100,
-                  minX: 0,
-                  maxX: 7,
-                  borderData: FlBorderData(show: false),
-                  gridData: FlGridData(
-                    drawVerticalLine: false,
-                    horizontalInterval: 25,
-                    getDrawingHorizontalLine: (_) => FlLine(
-                      color: Theme.of(context).dividerColor,
-                      strokeWidth: 1,
-                    ),
-                  ),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(),
-                    rightTitles: const AxisTitles(),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 28,
-                        interval: 25,
-                        getTitlesWidget: (value, _) => Text(
-                          '${value.round()}',
-                          style: mobileBody(context, 9),
-                        ),
-                      ),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        interval: 1,
-                        reservedSize: 22,
-                        getTitlesWidget: (value, _) => Text(
-                          '${42 + value.toInt()}',
-                          style: mobileBody(context, 10),
-                        ),
-                      ),
-                    ),
-                  ),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: points,
-                      color: risk.fill,
-                      barWidth: 2.5,
-                      isCurved: true,
-                      dotData: FlDotData(
-                        getDotPainter: (_, _, _, _) => FlDotCirclePainter(
-                          radius: 3,
-                          color: risk.ink,
-                          strokeWidth: 0,
-                        ),
-                      ),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: risk.fill.withValues(alpha: .19),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Forecast extends StatelessWidget {
-  const _Forecast({required this.risk});
-  final Risk risk;
-  @override
-  Widget build(BuildContext context) {
-    final values = [
-      risk,
-      risk,
-      Risk.values[(risk.index - 1).clamp(0, 2)],
-      Risk.values[(risk.index - 1).clamp(0, 2)],
-    ];
-    return MobileCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Pronóstico · próximas 4 semanas',
-            style: mobileTitle(context, 16),
-          ),
-          const SizedBox(height: 9),
-          Row(
-            children: [
-              for (final (i, val) in values.indexed)
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: i < 3 ? 6 : 0),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 7,
-                        horizontal: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: val.tint,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            'Sem ${[50, 51, 52, 1][i]}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 10, color: val.ink),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            val.label,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: val.ink,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MobileCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Tendencia y próximas semanas', style: mobileTitle(context, 16)),
+        const SizedBox(height: 6),
+        Text(
+          'La fuente disponible informa una sola semana por distrito.',
+          style: mobileBody(context, 12),
+        ),
+      ],
+    ),
+  );
 }
 
 class RiskLegend extends StatelessWidget {
@@ -658,15 +507,23 @@ class RiskLegend extends StatelessWidget {
     spacing: 10,
     runSpacing: 4,
     children: [
-      for (final risk in Risk.values.reversed)
+      for (final level in ForecastLevel.values)
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.circle, size: 9, color: risk.fill),
+            Icon(Icons.circle, size: 9, color: level.color),
             const SizedBox(width: 4),
-            Text(risk.label, style: mobileBody(context, 11)),
+            Text(level.label, style: mobileBody(context, 11)),
           ],
         ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.circle, size: 9, color: Color(0xff94a3b8)),
+          const SizedBox(width: 4),
+          Text('Sin datos', style: mobileBody(context, 11)),
+        ],
+      ),
     ],
   );
 }
@@ -675,10 +532,12 @@ class DistrictMap extends StatelessWidget {
   const DistrictMap({
     super.key,
     required this.districts,
+    required this.forecasts,
     this.selected,
     this.onSelected,
   });
   final List<District> districts;
+  final Map<String, DistrictForecast> forecasts;
   final District? selected;
   final ValueChanged<District>? onSelected;
   @override
@@ -718,9 +577,10 @@ class DistrictMap extends StatelessWidget {
                 Polygon(
                   points: rings.first,
                   holePointsList: rings.skip(1).toList(),
-                  color: d.risk.fill.withValues(
-                    alpha: d == selected ? .96 : .62,
-                  ),
+                  color:
+                      (forecasts[d.ubigeo]?.level.color ??
+                              const Color(0xff94a3b8))
+                          .withValues(alpha: d == selected ? .96 : .62),
                   borderColor: d == selected ? teal : Colors.white,
                   borderStrokeWidth: d == selected ? 2 : 1,
                 ),
@@ -740,62 +600,73 @@ class MobileMapPage extends ConsumerStatefulWidget {
 class _MobileMapPageState extends ConsumerState<MobileMapPage> {
   District? selected;
   @override
-  Widget build(BuildContext context) => CommunityPage(
-    title: 'Mapa de riesgo',
-    children: [
-      const Pill(
-        '43 distritos · datos de demostración',
-        icon: Icons.location_on_outlined,
-      ),
-      const SizedBox(height: 12),
-      ref
-          .watch(districtsProvider)
-          .when(
-            loading: () => const MobileSkeleton(),
-            error: (_, _) =>
-                MobileFailure(retry: () => ref.invalidate(districtsProvider)),
-            data: (items) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
-                  child: SizedBox(
-                    height: 410,
-                    child: DistrictMap(
-                      districts: items,
-                      selected: selected,
-                      onSelected: (district) =>
-                          setState(() => selected = district),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const RiskLegend(),
-                const SizedBox(height: 12),
-                if (selected case final district?)
-                  MobileCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            district.name,
-                            style: mobileTitle(context, 17),
-                          ),
-                        ),
-                        district.risk.badge(prefix: true),
-                      ],
-                    ),
-                  )
-                else
-                  Text(
-                    'Toca un distrito para consultar su nivel de riesgo.',
-                    style: mobileBody(context),
-                  ),
-              ],
-            ),
+  Widget build(BuildContext context) {
+    final forecasts = ref.watch(mobileForecastsProvider);
+    final data = forecasts.asData?.value;
+    final byDistrict = data?.districts ?? const <String, DistrictForecast>{};
+    final selectedForecast = byDistrict[selected?.ubigeo];
+    return CommunityPage(
+      title: 'Mapa de riesgo',
+      children: [
+        Pill(
+          data?.demo == true
+              ? '43 distritos · datos de demostración'
+              : '43 distritos de Lima',
+          icon: Icons.location_on_outlined,
+        ),
+        const SizedBox(height: 12),
+        if (forecasts.isLoading) const LinearProgressIndicator(),
+        if (forecasts.hasError)
+          MobileFailure(
+            message: 'No se pudieron cargar los pronósticos.',
+            retry: () {
+              ref.invalidate(mobileFirebaseProvider);
+              ref.invalidate(mobileForecastsProvider);
+            },
           ),
-    ],
-  );
+        ref
+            .watch(districtsProvider)
+            .when(
+              loading: () => const MobileSkeleton(),
+              error: (_, _) =>
+                  MobileFailure(retry: () => ref.invalidate(districtsProvider)),
+              data: (items) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(15),
+                    child: SizedBox(
+                      height: 410,
+                      child: DistrictMap(
+                        districts: items,
+                        forecasts: byDistrict,
+                        selected: selected,
+                        onSelected: (district) =>
+                            setState(() => selected = district),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const RiskLegend(),
+                  const SizedBox(height: 12),
+                  if (selected case final district?) ...[
+                    Text(district.name, style: mobileTitle(context, 17)),
+                    const SizedBox(height: 8),
+                    if (selectedForecast != null && data != null)
+                      ForecastCard(forecast: selectedForecast, data: data)
+                    else if (!forecasts.isLoading && !forecasts.hasError)
+                      const _MissingForecast(),
+                  ] else
+                    Text(
+                      'Toca un distrito para consultar su nivel de riesgo.',
+                      style: mobileBody(context),
+                    ),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
 }
 
 class MobileSkeleton extends StatelessWidget {
@@ -827,8 +698,13 @@ class MobileSkeleton extends StatelessWidget {
 }
 
 class MobileFailure extends StatelessWidget {
-  const MobileFailure({super.key, required this.retry});
+  const MobileFailure({
+    super.key,
+    required this.retry,
+    this.message = 'No se pudo cargar la información',
+  });
   final VoidCallback retry;
+  final String message;
   @override
   Widget build(BuildContext context) => MobileCard(
     child: Column(
@@ -840,7 +716,7 @@ class MobileFailure extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          'No se pudo cargar la información',
+          message,
           textAlign: TextAlign.center,
           style: mobileTitle(context, 18),
         ),

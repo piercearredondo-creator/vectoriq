@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vector_iq/mobile/acoustic.dart';
+import 'package:vector_iq/mobile/forecast_data.dart';
 import 'package:vector_iq/mobile/mobile.dart';
 import 'package:vector_iq/mobile/permissions.dart';
 import 'package:vector_iq/shared/data.dart';
@@ -21,6 +23,31 @@ void main() {
     expect(
       data.singleWhere((district) => district.id == '150137').name,
       'Santa Anita',
+    );
+  });
+
+  test('El contrato acústico reconoce los cuatro estados', () {
+    for (final status in AcousticStatus.values) {
+      final result = AcousticResult.fromJson({
+        'status': status.code,
+      }, demo: false);
+      expect(result.status, status);
+    }
+    expect(
+      () => AcousticResult.fromJson({'status': 'unknown'}, demo: false),
+      throwsFormatException,
+    );
+  });
+
+  test('Los ejemplos del semáforo se indexan por UBIGEO', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final data = await container.read(mobileForecastsProvider.future);
+    expect(data.demo, isTrue);
+    expect(data.districts[sampleDistrictId]?.cases, 150);
+    expect(
+      data.districts.values.map((district) => district.level).toSet(),
+      ForecastLevel.values.toSet(),
     );
   });
 
@@ -96,7 +123,7 @@ void main() {
         await box.flush();
       });
       await tester.pumpAndSettle();
-      expect(find.text('Riesgo de dengue (SE 49)'), findsOneWidget);
+      expect(find.text(sampleDistrict), findsOneWidget);
       await tester.tap(find.byTooltip('Notificaciones'));
       await tester.pumpAndSettle();
       expect(find.text('Alerta en tu distrito'), findsOneWidget);

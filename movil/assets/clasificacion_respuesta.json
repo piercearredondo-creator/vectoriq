@@ -1,0 +1,10 @@
+{
+  "detection_id": "det_20261212_094512_a1b2",
+  "lat": -12.0054, "lng": -77.0078,
+  "district": "San Juan de Lurigancho", "ubigeo": "150132",
+  "species": "aedes_aegypti", "confidence": 0.87, "status": "confirmed",
+  "windows_matched": 3, "windows_total": 4,
+  "timestamp": "2026-12-12T14:45:12-05:00",
+  "advice": "EJEMPLO. Se detectó zumbido compatible con Aedes aegypti, el mosquito del dengue. Revisa hoy recipientes con agua: tapa tanques y baldes, voltea los que no uses, cambia el agua de floreros y cepilla sus paredes. Usa repelente.",
+  "advice_model": "fijo"
+}

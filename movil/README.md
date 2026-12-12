@@ -29,6 +29,12 @@ En el primer inicio, puedes conceder cámara y ubicación por separado u omitir 
 
 El diseño móvil incluye la bienvenida ilustrada, inicio con mapa y riesgo distrital de demostración, perfil local, notificaciones con filtros, tareas preventivas, accesibilidad y confirmación de reportes. El perfil, las preferencias y las tareas se guardan en el dispositivo. El modo local muestra qué datos y fotos están guardados.
 
+### Pronósticos y escucha acústica
+
+Inicio y Mapa identifican los distritos por UBIGEO. La compilación Android usa `com.vectoriq.app` y su configuración en `android/app/google-services.json` para iniciar una sesión anónima y leer la colección `pronosticos`. Firebase debe tener habilitados el proveedor anónimo y la lectura de los documentos según las reglas del proyecto. Si la compilación carece de esa configuración, se cargan los ejemplos identificados de `assets/pronosticos.json`.
+
+En **Revisar → Escuchar zumbido**, la grabación WAV dura cuatro segundos y se mantiene en memoria. El envío utiliza la ruta autenticada del contrato con consentimiento de audio y ubicación, GPS dentro de Lima y el modelo habilitado. La demostración permite consultar los cuatro estados sin enviar información.
+
 ## Pruebas
 
 ```powershell

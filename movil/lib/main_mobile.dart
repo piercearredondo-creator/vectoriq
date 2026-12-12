@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'mobile/mobile.dart';
+import 'mobile/forecast_data.dart';
 import 'mobile/onboarding.dart';
 import 'mobile/permissions.dart';
 import 'shared/data.dart';
@@ -17,7 +18,13 @@ Future<void> main() async {
   );
   runApp(
     ProviderScope(
-      overrides: [boxProvider.overrideWithValue(box)],
+      overrides: [
+        boxProvider.overrideWithValue(box),
+        districtsProvider.overrideWith(
+          (_) => loadDistricts('assets/lima_distritos.geojson'),
+        ),
+        mobileFirebaseProvider.overrideWith((_) => initializeMobileFirebase()),
+      ],
       child: MobileApp(
         showWelcome:
             box.get(welcomeSeen) != true &&

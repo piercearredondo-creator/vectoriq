@@ -9,19 +9,32 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private enum class Access(val permissions: Array<String>) {
         CAMERA(arrayOf(Manifest.permission.CAMERA)),
-        LOCATION(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        LOCATION(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
+        MICROPHONE(arrayOf(Manifest.permission.RECORD_AUDIO))
     }
 
     private var pending: Pair<Access, MethodChannel.Result>? = null
+    private var visible = false
+    private val acousticRecorder by lazy { AcousticRecorder(this) { visible } }
     private val permissionHistory by lazy { getSharedPreferences("permission_history", MODE_PRIVATE) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        acousticRecorder.register(flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vectoriq/config")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "firebaseConfigured") {
+                    result.success(resources.getIdentifier("google_app_id", "string", packageName) != 0)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vectoriq/permissions")
             .setMethodCallHandler { call, result ->
                 val access = when (call.argument<String>("permission")) {
                     "camera" -> Access.CAMERA
                     "location" -> Access.LOCATION
+                    "microphone" -> Access.MICROPHONE
                     else -> null
                 }
                 when {
@@ -40,6 +53,17 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        visible = true
+    }
+
+    override fun onPause() {
+        visible = false
+        acousticRecorder.cancel()
+        super.onPause()
     }
 
     private fun status(access: Access): String {

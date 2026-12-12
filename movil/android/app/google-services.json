@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "516760942299",
+    "project_id": "gdp-event-rhgdh4",
+    "storage_bucket": "gdp-event-rhgdh4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:516760942299:android:63c61295b083b5c7a3fefe",
+        "android_client_info": {
+          "package_name": "com.vectoriq.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDMw3tuKJnJmy2QRXubAlM9pQSHZIEx7uI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
