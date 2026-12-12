@@ -1,0 +1,389 @@
+{
+  "meta": {
+    "semana_base": "SE 49",
+    "actualizado": "lunes 7 dic 2026",
+    "proyecto_firebase": "gdp-event-rhgdh4",
+    "coleccion_firestore": "pronosticos",
+    "total_distritos": 43
+  },
+  "distritos": [
+    {
+      "ubigeo": "150132",
+      "nombre": "San Juan de Lurigancho",
+      "sigla": "SJL",
+      "zona": "Lima Este",
+      "cuenca": "Rímac",
+      "centroide": { "lat": -11.988, "lng": -76.999 },
+      "poblacion": 1225948,
+      "alerta_inundacion": true,
+      "alerta_inundacion_detalle": {
+        "motivo": "Caudal del río Rímac sobre percentil 95 (GloFAS) y acumulación pluvial en quebradas.",
+        "vence_en_semanas": 3,
+        "fuente": "Open-Meteo Flood API (GloFAS)"
+      },
+      "horizontes": [
+        { "h": 1, "q10": 25, "q50": 38, "q90": 54, "tasa_q50": 13.4, "nivel": "alto" },
+        { "h": 2, "q10": 28, "q50": 42, "q90": 59, "tasa_q50": 14.4, "nivel": "alto" },
+        { "h": 3, "q10": 30, "q50": 45, "q90": 63, "tasa_q50": 15.1, "nivel": "alto" },
+        { "h": 4, "q10": 27, "q50": 41, "q90": 58, "tasa_q50": 14.1, "nivel": "alto" }
+      ],
+      "reportes": {
+        "rojo": 14, "amarillo": 8, "verde": 2, "total": 24, "procesados": 23,
+        "por_recipiente": { "llanta": 9, "tanque": 6, "cilindro": 4, "balde": 3, "florero": 1, "botella": 1, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": [
+        "Tapar herméticamente tanques altos y cilindros de almacenamiento de agua.",
+        "Voltear o eliminar llantas y recipientes en patios tras las lluvias.",
+        "Cepillar las paredes internas de baldes y bebederos al cambiar el agua."
+      ]
+    },
+    {
+      "ubigeo": "150110",
+      "nombre": "Comas",
+      "sigla": "CM",
+      "zona": "Lima Norte",
+      "cuenca": "Chillón",
+      "centroide": { "lat": -11.936, "lng": -77.046 },
+      "poblacion": 586914,
+      "alerta_inundacion": true,
+      "alerta_inundacion_detalle": {
+        "motivo": "Susceptibilidad pluvial alta en laderas y cuenca baja del Chillón.",
+        "vence_en_semanas": 2,
+        "fuente": "CENEPRED + SUNASS"
+      },
+      "horizontes": [
+        { "h": 1, "q10": 16, "q50": 24, "q90": 35, "tasa_q50": 13.3, "nivel": "alto" },
+        { "h": 2, "q10": 18, "q50": 27, "q90": 38, "tasa_q50": 14.1, "nivel": "alto" },
+        { "h": 3, "q10": 17, "q50": 25, "q90": 36, "tasa_q50": 13.6, "nivel": "alto" },
+        { "h": 4, "q10": 15, "q50": 22, "q90": 32, "tasa_q50": 12.6, "nivel": "alto" }
+      ],
+      "reportes": {
+        "rojo": 11, "amarillo": 6, "verde": 4, "total": 21, "procesados": 20,
+        "por_recipiente": { "llanta": 7, "tanque": 6, "cilindro": 4, "balde": 2, "florero": 1, "botella": 1, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": [
+        "Revisar canaletas y techos para evitar agua empozada.",
+        "Cubrir bidones y cilindros con tapa firme o malla fina."
+      ]
+    },
+    {
+      "ubigeo": "150143",
+      "nombre": "Villa María del Triunfo",
+      "sigla": "VMT",
+      "zona": "Lima Sur",
+      "cuenca": "Costa",
+      "centroide": { "lat": -12.163, "lng": -76.937 },
+      "poblacion": 448775,
+      "alerta_inundacion": false,
+      "horizontes": [
+        { "h": 1, "q10": 19, "q50": 29, "q90": 42, "tasa_q50": 12.5, "nivel": "alto" },
+        { "h": 2, "q10": 21, "q50": 31, "q90": 45, "tasa_q50": 13.1, "nivel": "alto" },
+        { "h": 3, "q10": 20, "q50": 30, "q90": 43, "tasa_q50": 12.8, "nivel": "alto" },
+        { "h": 4, "q10": 17, "q50": 26, "q90": 38, "tasa_q50": 11.4, "nivel": "medio" }
+      ],
+      "reportes": {
+        "rojo": 9, "amarillo": 10, "verde": 3, "total": 22, "procesados": 21,
+        "por_recipiente": { "llanta": 6, "tanque": 6, "cilindro": 4, "balde": 3, "florero": 1, "botella": 1, "canaleta": 0, "otro": 1 }
+      },
+      "acciones_minsa": ["Lavar y escobillar cada 3 días los recipientes donde se almacena agua."]
+    },
+    {
+      "ubigeo": "150133",
+      "nombre": "San Juan de Miraflores",
+      "sigla": "SJM",
+      "zona": "Lima Sur",
+      "cuenca": "Costa",
+      "centroide": { "lat": -12.159, "lng": -76.970 },
+      "poblacion": 424982,
+      "alerta_inundacion": true,
+      "alerta_inundacion_detalle": {
+        "motivo": "Acumulación pluvial en zonas altas de Pamplona.",
+        "vence_en_semanas": 2,
+        "fuente": "CENEPRED"
+      },
+      "horizontes": [
+        { "h": 1, "q10": 15, "q50": 22, "q90": 31, "tasa_q50": 10.8, "nivel": "alto" },
+        { "h": 2, "q10": 16, "q50": 24, "q90": 34, "tasa_q50": 11.8, "nivel": "alto" },
+        { "h": 3, "q10": 15, "q50": 23, "q90": 32, "tasa_q50": 11.2, "nivel": "alto" },
+        { "h": 4, "q10": 13, "q50": 20, "q90": 29, "tasa_q50": 9.9, "nivel": "medio" }
+      ],
+      "reportes": {
+        "rojo": 8, "amarillo": 5, "verde": 6, "total": 19, "procesados": 18,
+        "por_recipiente": { "llanta": 5, "tanque": 5, "cilindro": 3, "balde": 3, "florero": 2, "botella": 1, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Reemplazar agua de floreros por arena húmeda."]
+    },
+    {
+      "ubigeo": "150142",
+      "nombre": "Villa El Salvador",
+      "sigla": "VES",
+      "zona": "Lima Sur",
+      "cuenca": "Costa",
+      "centroide": { "lat": -12.212, "lng": -76.939 },
+      "poblacion": 438840,
+      "alerta_inundacion": false,
+      "horizontes": [
+        { "h": 1, "q10": 14, "q50": 21, "q90": 30, "tasa_q50": 10.2, "nivel": "alto" },
+        { "h": 2, "q10": 15, "q50": 23, "q90": 33, "tasa_q50": 10.9, "nivel": "alto" },
+        { "h": 3, "q10": 14, "q50": 21, "q90": 30, "tasa_q50": 10.2, "nivel": "medio" },
+        { "h": 4, "q10": 12, "q50": 18, "q90": 26, "tasa_q50": 8.9, "nivel": "medio" }
+      ],
+      "reportes": {
+        "rojo": 7, "amarillo": 4, "verde": 8, "total": 19, "procesados": 18,
+        "por_recipiente": { "llanta": 5, "tanque": 4, "cilindro": 4, "balde": 3, "florero": 2, "botella": 1, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Voltear recipientes en desuso y tapar cilindros."]
+    },
+    {
+      "ubigeo": "150103",
+      "nombre": "Ate",
+      "sigla": "AT",
+      "zona": "Lima Este",
+      "cuenca": "Rímac",
+      "centroide": { "lat": -12.026, "lng": -76.918 },
+      "poblacion": 702815,
+      "alerta_inundacion": true,
+      "alerta_inundacion_detalle": {
+        "motivo": "Escorrentía y crecida en margen del río Rímac.",
+        "vence_en_semanas": 3,
+        "fuente": "Open-Meteo Flood API (GloFAS)"
+      },
+      "horizontes": [
+        { "h": 1, "q10": 10, "q50": 18, "q90": 26, "tasa_q50": 8.5, "nivel": "medio" },
+        { "h": 2, "q10": 12, "q50": 20, "q90": 29, "tasa_q50": 9.2, "nivel": "medio" },
+        { "h": 3, "q10": 11, "q50": 19, "q90": 27, "tasa_q50": 8.8, "nivel": "medio" },
+        { "h": 4, "q10": 9, "q50": 16, "q90": 24, "tasa_q50": 7.9, "nivel": "medio" }
+      ],
+      "reportes": {
+        "rojo": 5, "amarillo": 12, "verde": 5, "total": 22, "procesados": 21,
+        "por_recipiente": { "llanta": 6, "tanque": 5, "cilindro": 5, "balde": 3, "florero": 2, "botella": 1, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Drenar charcos en patios y revisar canaletas después de cada lluvia."]
+    },
+    {
+      "ubigeo": "150106",
+      "nombre": "Carabayllo",
+      "sigla": "CB",
+      "zona": "Lima Norte",
+      "cuenca": "Chillón",
+      "centroide": { "lat": -11.874, "lng": -77.033 },
+      "poblacion": 426985,
+      "alerta_inundacion": true,
+      "alerta_inundacion_detalle": {
+        "motivo": "Puntos críticos ANA en ribera del río Chillón.",
+        "vence_en_semanas": 2,
+        "fuente": "ANA + SUNASS"
+      },
+      "horizontes": [
+        { "h": 1, "q10": 11, "q50": 17, "q90": 25, "tasa_q50": 10.1, "nivel": "alto" },
+        { "h": 2, "q10": 12, "q50": 19, "q90": 27, "tasa_q50": 10.8, "nivel": "alto" },
+        { "h": 3, "q10": 11, "q50": 17, "q90": 25, "tasa_q50": 10.1, "nivel": "medio" },
+        { "h": 4, "q10": 9, "q50": 15, "q90": 22, "tasa_q50": 9.0, "nivel": "medio" }
+      ],
+      "reportes": {
+        "rojo": 6, "amarillo": 7, "verde": 3, "total": 16, "procesados": 15,
+        "por_recipiente": { "llanta": 4, "tanque": 5, "cilindro": 3, "balde": 2, "florero": 1, "botella": 1, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Proteger depósitos de agua potable con tapas limpias y ajustadas."]
+    },
+    {
+      "ubigeo": "150125",
+      "nombre": "Puente Piedra",
+      "sigla": "PP",
+      "zona": "Lima Norte",
+      "cuenca": "Chillón",
+      "centroide": { "lat": -11.867, "lng": -77.077 },
+      "poblacion": 412567,
+      "alerta_inundacion": false,
+      "horizontes": [
+        { "h": 1, "q10": 10, "q50": 16, "q90": 23, "tasa_q50": 9.8, "nivel": "alto" },
+        { "h": 2, "q10": 11, "q50": 17, "q90": 25, "tasa_q50": 10.2, "nivel": "alto" },
+        { "h": 3, "q10": 10, "q50": 15, "q90": 22, "tasa_q50": 9.4, "nivel": "medio" },
+        { "h": 4, "q10": 8, "q50": 13, "q90": 19, "tasa_q50": 8.5, "nivel": "medio" }
+      ],
+      "reportes": {
+        "rojo": 5, "amarillo": 9, "verde": 2, "total": 16, "procesados": 15,
+        "por_recipiente": { "llanta": 5, "tanque": 4, "cilindro": 3, "balde": 2, "florero": 1, "botella": 1, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Verificar que cilindros y tachos de reserva tengan cubierta hermética."]
+    },
+    {
+      "ubigeo": "150135",
+      "nombre": "San Martín de Porres",
+      "sigla": "SMP",
+      "zona": "Lima Norte",
+      "cuenca": "Rímac",
+      "centroide": { "lat": -12.007, "lng": -77.078 },
+      "poblacion": 782075,
+      "alerta_inundacion": true,
+      "alerta_inundacion_detalle": {
+        "motivo": "Tramo bajo del Rímac con alerta de caudal.",
+        "vence_en_semanas": 3,
+        "fuente": "Open-Meteo Flood API (GloFAS)"
+      },
+      "horizontes": [
+        { "h": 1, "q10": 9, "q50": 14, "q90": 20, "tasa_q50": 7.6, "nivel": "medio" },
+        { "h": 2, "q10": 10, "q50": 15, "q90": 22, "tasa_q50": 8.1, "nivel": "medio" },
+        { "h": 3, "q10": 9, "q50": 14, "q90": 20, "tasa_q50": 7.6, "nivel": "medio" },
+        { "h": 4, "q10": 8, "q50": 12, "q90": 18, "tasa_q50": 6.8, "nivel": "medio" }
+      ],
+      "reportes": {
+        "rojo": 4, "amarillo": 7, "verde": 4, "total": 15, "procesados": 14,
+        "por_recipiente": { "llanta": 4, "tanque": 4, "cilindro": 3, "balde": 2, "florero": 1, "botella": 1, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Eliminar agua estancada en patios y azoteas."]
+    },
+    {
+      "ubigeo": "150118",
+      "nombre": "Lurigancho",
+      "sigla": "LUR",
+      "zona": "Lima Este",
+      "cuenca": "Rímac",
+      "centroide": { "lat": -11.937, "lng": -76.705 },
+      "poblacion": 298924,
+      "alerta_inundacion": true,
+      "alerta_inundacion_detalle": {
+        "motivo": "Caudal GloFAS en estación Chosica por encima del umbral crítico.",
+        "vence_en_semanas": 3,
+        "fuente": "Open-Meteo Flood API (GloFAS)"
+      },
+      "horizontes": [
+        { "h": 1, "q10": 8, "q50": 13, "q90": 19, "tasa_q50": 9.4, "nivel": "alto" },
+        { "h": 2, "q10": 9, "q50": 14, "q90": 21, "tasa_q50": 10.1, "nivel": "alto" },
+        { "h": 3, "q10": 8, "q50": 13, "q90": 19, "tasa_q50": 9.4, "nivel": "medio" },
+        { "h": 4, "q10": 7, "q50": 11, "q90": 16, "tasa_q50": 8.0, "nivel": "medio" }
+      ],
+      "reportes": {
+        "rojo": 5, "amarillo": 5, "verde": 2, "total": 12, "procesados": 11,
+        "por_recipiente": { "llanta": 4, "tanque": 3, "cilindro": 2, "balde": 2, "florero": 1, "botella": 0, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Eliminar agua acumulada en patios y techos tras precipitaciones."]
+    },
+    {
+      "ubigeo": "150111",
+      "nombre": "El Agustino",
+      "sigla": "EA",
+      "zona": "Lima Este",
+      "cuenca": "Rímac",
+      "centroide": { "lat": -12.047, "lng": -76.999 },
+      "poblacion": 230613,
+      "alerta_inundacion": false,
+      "horizontes": [
+        { "h": 1, "q10": 6, "q50": 10, "q90": 15, "tasa_q50": 7.3, "nivel": "medio" },
+        { "h": 2, "q10": 7, "q50": 11, "q90": 16, "tasa_q50": 7.8, "nivel": "medio" },
+        { "h": 3, "q10": 6, "q50": 10, "q90": 15, "tasa_q50": 7.3, "nivel": "medio" },
+        { "h": 4, "q10": 5, "q50": 9, "q90": 14, "tasa_q50": 6.5, "nivel": "medio" }
+      ],
+      "reportes": {
+        "rojo": 3, "amarillo": 6, "verde": 3, "total": 12, "procesados": 11,
+        "por_recipiente": { "llanta": 3, "tanque": 3, "cilindro": 2, "balde": 2, "florero": 1, "botella": 1, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Tapar baldes y cilindros; cepillar bordes cada 3 días."]
+    },
+    {
+      "ubigeo": "150112",
+      "nombre": "Independencia",
+      "sigla": "IN",
+      "zona": "Lima Norte",
+      "cuenca": "Chillón",
+      "centroide": { "lat": -11.994, "lng": -77.053 },
+      "poblacion": 228945,
+      "alerta_inundacion": false,
+      "horizontes": [
+        { "h": 1, "q10": 6, "q50": 10, "q90": 15, "tasa_q50": 7.1, "nivel": "medio" },
+        { "h": 2, "q10": 7, "q50": 11, "q90": 16, "tasa_q50": 7.6, "nivel": "medio" },
+        { "h": 3, "q10": 6, "q50": 10, "q90": 15, "tasa_q50": 7.1, "nivel": "medio" },
+        { "h": 4, "q10": 5, "q50": 9, "q90": 14, "tasa_q50": 6.4, "nivel": "bajo" }
+      ],
+      "reportes": {
+        "rojo": 3, "amarillo": 5, "verde": 3, "total": 11, "procesados": 10,
+        "por_recipiente": { "llanta": 3, "tanque": 3, "cilindro": 2, "balde": 2, "florero": 1, "botella": 0, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Tapar tanques y lavar bebederos de mascotas cada 2 días."]
+    },
+    {
+      "ubigeo": "150128",
+      "nombre": "Rímac",
+      "sigla": "RM",
+      "zona": "Lima Centro",
+      "cuenca": "Rímac",
+      "centroide": { "lat": -12.027, "lng": -77.036 },
+      "poblacion": 182795,
+      "alerta_inundacion": false,
+      "horizontes": [
+        { "h": 1, "q10": 5, "q50": 8, "q90": 12, "tasa_q50": 6.4, "nivel": "medio" },
+        { "h": 2, "q10": 5, "q50": 9, "q90": 13, "tasa_q50": 6.9, "nivel": "medio" },
+        { "h": 3, "q10": 5, "q50": 8, "q90": 12, "tasa_q50": 6.4, "nivel": "medio" },
+        { "h": 4, "q10": 4, "q50": 7, "q90": 11, "tasa_q50": 5.6, "nivel": "bajo" }
+      ],
+      "reportes": {
+        "rojo": 2, "amarillo": 5, "verde": 3, "total": 10, "procesados": 9,
+        "por_recipiente": { "llanta": 2, "tanque": 3, "cilindro": 2, "balde": 2, "florero": 1, "botella": 0, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Inspeccionar canaletas, patios y azoteas antiguas."]
+    },
+    {
+      "ubigeo": "150101",
+      "nombre": "Lima",
+      "sigla": "LM",
+      "zona": "Lima Centro",
+      "cuenca": "Rímac",
+      "centroide": { "lat": -12.046, "lng": -77.043 },
+      "poblacion": 276362,
+      "alerta_inundacion": false,
+      "horizontes": [
+        { "h": 1, "q10": 5, "q50": 9, "q90": 14, "tasa_q50": 5.8, "nivel": "medio" },
+        { "h": 2, "q10": 6, "q50": 10, "q90": 15, "tasa_q50": 6.2, "nivel": "medio" },
+        { "h": 3, "q10": 5, "q50": 9, "q90": 14, "tasa_q50": 5.8, "nivel": "bajo" },
+        { "h": 4, "q10": 4, "q50": 8, "q90": 12, "tasa_q50": 5.0, "nivel": "bajo" }
+      ],
+      "reportes": {
+        "rojo": 2, "amarillo": 4, "verde": 4, "total": 10, "procesados": 10,
+        "por_recipiente": { "llanta": 2, "tanque": 2, "cilindro": 2, "balde": 2, "florero": 1, "botella": 1, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Revisar tanques elevados y bandejas de macetas."]
+    },
+    {
+      "ubigeo": "150141",
+      "nombre": "Surquillo",
+      "sigla": "SQ",
+      "zona": "Lima Centro",
+      "cuenca": "Costa",
+      "centroide": { "lat": -12.113, "lng": -77.015 },
+      "poblacion": 103990,
+      "alerta_inundacion": false,
+      "horizontes": [
+        { "h": 1, "q10": 1, "q50": 4, "q90": 8, "tasa_q50": 3.8, "nivel": "bajo" },
+        { "h": 2, "q10": 1, "q50": 4, "q90": 8, "tasa_q50": 3.8, "nivel": "bajo" },
+        { "h": 3, "q10": 1, "q50": 3, "q90": 7, "tasa_q50": 2.9, "nivel": "bajo" },
+        { "h": 4, "q10": 1, "q50": 3, "q90": 6, "tasa_q50": 2.9, "nivel": "bajo" }
+      ],
+      "reportes": {
+        "rojo": 0, "amarillo": 2, "verde": 4, "total": 6, "procesados": 6,
+        "por_recipiente": { "llanta": 0, "tanque": 1, "cilindro": 0, "balde": 2, "florero": 3, "botella": 0, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Cambiar agua de floreros cada 3 días."]
+    },
+    {
+      "ubigeo": "150122",
+      "nombre": "Miraflores",
+      "sigla": "MR",
+      "zona": "Lima Centro",
+      "cuenca": "Costa",
+      "centroide": { "lat": -12.121, "lng": -77.029 },
+      "poblacion": 112640,
+      "alerta_inundacion": false,
+      "horizontes": [
+        { "h": 1, "q10": 1, "q50": 2, "q90": 4, "tasa_q50": 1.8, "nivel": "bajo" },
+        { "h": 2, "q10": 1, "q50": 2, "q90": 4, "tasa_q50": 1.8, "nivel": "bajo" },
+        { "h": 3, "q10": 1, "q50": 2, "q90": 4, "tasa_q50": 1.8, "nivel": "bajo" },
+        { "h": 4, "q10": 0, "q50": 2, "q90": 3, "tasa_q50": 1.8, "nivel": "bajo" }
+      ],
+      "reportes": {
+        "rojo": 0, "amarillo": 1, "verde": 3, "total": 4, "procesados": 4,
+        "por_recipiente": { "llanta": 0, "tanque": 0, "cilindro": 0, "balde": 1, "florero": 3, "botella": 0, "canaleta": 0, "otro": 0 }
+      },
+      "acciones_minsa": ["Revisar jardineras y terrazas húmedas."]
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html class="h-full" lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VectorIQ - Panel de Salud Pública Lima Metropolitana</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'primary-container': '#0f766e',
+            'secondary': '#006b5f',
+            'error': '#ba1a1a',
+            'on-primary-container': '#a3faef',
+            'surface': '#f7f9fb',
+            'on-surface-variant': '#3e4947',
+            'primary': '#005c55',
+            'tertiary': '#7f4025',
+            'tertiary-container': '#9c573a',
+            'on-tertiary-container': '#ffe5db',
+            'on-background': '#191c1e',
+            'error-container': '#ffdad6',
+            'outline-variant': '#bdc9c6',
+            'surface-container': '#eceef0',
+            'surface-container-low': '#f2f4f6',
+            'primary-fixed': '#9cf2e8',
+            'surface-container-lowest': '#ffffff',
+            'on-primary': '#ffffff',
+            'background': '#f7f9fb',
+            'on-surface': '#191c1e',
+            'on-error-container': '#93000a',
+            'rain-blue': '#0284c7'
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body class="h-full bg-background text-on-background antialiased flex flex-col">
+
+  <!-- TopNavBar Shell (Stitch) -->
+  <header class="bg-surface shadow-sm sticky top-0 z-30 border-b border-outline-variant/40">
+    <div class="flex justify-between items-center w-full px-6 py-3 max-w-[1440px] mx-auto">
+      <div class="flex items-center space-x-8">
+        <div class="text-lg font-bold text-primary tracking-tight flex items-center gap-2">
+          <span class="material-symbols-outlined text-primary" style="font-variation-settings:'FILL' 1;">pest_control</span>
+          VectorIQ
+        </div>
+        <nav class="hidden md:flex items-center space-x-6 text-xs font-medium">
+          <a class="text-primary font-bold border-b-2 border-primary pb-1" href="#mapa-panel">Dashboard</a>
+          <a class="text-on-surface-variant hover:text-primary transition-colors" href="#tabla-distritos">Distritos</a>
+          <a class="text-on-surface-variant hover:text-primary transition-colors" href="#tabla-distritos">Priorización</a>
+        </nav>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          JSON local · listo para Firestore (gdp-event-rhgdh4)
+        </span>
+        <button id="btn-export-csv" type="button" class="flex items-center space-x-1.5 border border-outline-variant px-3 py-1.5 rounded-lg text-xs font-medium text-on-surface hover:bg-surface-container transition-colors">
+          <span class="material-symbols-outlined text-[18px]">download</span>
+          <span>Exportar Datos</span>
+        </button>
+        <div class="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-xs" title="Equipo VectorIQ">OS</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sub-header Control Bar (Stitch) -->
+  <div class="bg-surface-container-low border-b border-outline-variant/50 px-6 py-3">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <span class="bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full text-xs">Semana base SE 49</span>
+        <span class="text-xs text-on-surface-variant flex items-center gap-1">
+          <span class="material-symbols-outlined text-xs">update</span> actualizado el lunes 7 dic
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center space-x-1 bg-surface-container p-1 rounded-lg border border-outline-variant/40">
+          <span class="text-xs text-on-surface-variant px-2 font-medium">Horizonte:</span>
+          <button type="button" data-horizon="1" class="px-3 py-1 rounded bg-surface shadow-sm text-primary font-bold text-xs">1 sem</button>
+          <button type="button" data-horizon="2" class="px-3 py-1 rounded text-on-surface-variant hover:text-on-surface text-xs">2 sem</button>
+          <button type="button" data-horizon="3" class="px-3 py-1 rounded text-on-surface-variant hover:text-on-surface text-xs">3 sem</button>
+          <button type="button" data-horizon="4" class="px-3 py-1 rounded text-on-surface-variant hover:text-on-surface text-xs">4 sem</button>
+        </div>
+
+        <label class="flex items-center space-x-2 cursor-pointer bg-surface-container px-3 py-1.5 rounded-lg border border-outline-variant/40 hover:bg-surface-container-high transition-colors">
+          <input checked class="rounded text-rose-600 focus:ring-rose-500 w-4 h-4" id="aedes-layer-toggle" type="checkbox" />
+          <span class="text-xs font-medium text-on-surface flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm bg-rose-600 inline-block"></span>
+            Cuadrantes Aedes confirmado
+          </span>
+        </label>
+
+        <label class="flex items-center space-x-2 cursor-pointer bg-surface-container px-3 py-1.5 rounded-lg border border-outline-variant/40 hover:bg-surface-container-high transition-colors">
+          <input checked class="rounded text-primary focus:ring-primary w-4 h-4" id="flood-layer-toggle" type="checkbox" />
+          <span class="text-xs font-medium text-on-surface flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[18px] text-rain-blue">water_drop</span>
+            Zonas susceptibles a inundación
+          </span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-6 space-y-6">
+    <!-- KPI Row -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-4 shadow-sm relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-1.5 h-full bg-error"></div>
+        <div class="flex justify-between items-start pl-2">
+          <div>
+            <p class="text-xs text-on-surface-variant font-medium">Distritos en alerta máxima</p>
+            <h3 id="kpi-red-count" class="text-2xl font-bold text-error mt-1 tabular-nums">--</h3>
+          </div>
+          <div class="p-2 bg-error-container text-on-error-container rounded-lg"><span class="material-symbols-outlined">warning</span></div>
+        </div>
+        <p class="mt-3 pl-2 text-xs text-on-surface-variant">Semáforo en nivel <strong class="text-error">Alto</strong></p>
+      </div>
+
+      <div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-4 shadow-sm relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-1.5 h-full bg-rain-blue"></div>
+        <div class="flex justify-between items-start pl-2">
+          <div>
+            <p class="text-xs text-on-surface-variant font-medium">Alerta por lluvias</p>
+            <h3 id="kpi-flood-count" class="text-2xl font-bold text-rain-blue mt-1 tabular-nums">--</h3>
+          </div>
+          <div class="p-2 bg-sky-100 text-rain-blue rounded-lg"><span class="material-symbols-outlined">rainy</span></div>
+        </div>
+        <p class="mt-3 pl-2 text-xs text-on-surface-variant"><span class="text-rain-blue font-semibold">Activo</span> cuencas Chillón y Rímac</p>
+      </div>
+
+      <div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-4 shadow-sm relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-1.5 h-full bg-rose-600"></div>
+        <div class="flex justify-between items-start pl-2">
+          <div>
+            <p class="text-xs text-on-surface-variant font-medium">Cuadrantes Aedes (~110 m)</p>
+            <h3 id="kpi-quadrants-count" class="text-2xl font-bold text-rose-700 mt-1 tabular-nums">--</h3>
+          </div>
+          <div class="p-2 bg-rose-100 text-rose-700 rounded-lg"><span class="material-symbols-outlined">graphic_eq</span></div>
+        </div>
+        <p id="kpi-aedes-clips" class="mt-3 pl-2 text-xs text-rose-700 font-semibold">--</p>
+      </div>
+
+      <div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-4 shadow-sm relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-1.5 h-full bg-primary"></div>
+        <div class="flex justify-between items-start pl-2">
+          <div>
+            <p class="text-xs text-on-surface-variant font-medium">Reportes ciudadanos</p>
+            <h3 id="kpi-reports-count" class="text-2xl font-bold text-primary mt-1 tabular-nums">--</h3>
+          </div>
+          <div class="p-2 bg-primary-fixed/30 text-primary rounded-lg"><span class="material-symbols-outlined">forum</span></div>
+        </div>
+        <p class="mt-3 pl-2 text-xs text-on-surface-variant"><span id="kpi-reports-pct" class="text-primary font-semibold">--</span> procesados y validados</p>
+      </div>
+    </section>
+
+    <!-- Main 2 Columns -->
+    <div id="mapa-panel" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Map (7 cols) -->
+      <div class="lg:col-span-7 bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-5 shadow-sm flex flex-col h-[640px]">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+          <div>
+            <h2 class="text-lg font-semibold text-on-surface">Mapa Epidemiológico de Lima Metropolitana</h2>
+            <p class="text-xs text-on-surface-variant">Semáforo por distrito y cuadrantes de Aedes confirmado</p>
+          </div>
+          <div class="flex items-center space-x-3 text-[11px] font-medium">
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-error inline-block"></span> Alto</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Medio</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span> Bajo</span>
+            <span class="flex items-center gap-1 text-rose-700 font-semibold"><span class="w-2.5 h-2.5 rounded-sm bg-rose-600 inline-block"></span> Aedes</span>
+          </div>
+        </div>
+
+        <div class="relative flex-1 rounded-lg overflow-hidden border border-outline-variant/40 vq-map-shell">
+          <div id="lima-map"></div>
+          <div class="absolute top-3 right-3 z-[500] flex flex-col bg-surface-container-lowest/95 border border-outline-variant rounded-lg shadow-sm overflow-hidden">
+            <button id="map-zoom-in" type="button" class="p-2 hover:bg-surface-container border-b border-outline-variant/60"><span class="material-symbols-outlined text-[18px]">add</span></button>
+            <button id="map-zoom-out" type="button" class="p-2 hover:bg-surface-container border-b border-outline-variant/60"><span class="material-symbols-outlined text-[18px]">remove</span></button>
+            <button id="map-reset-view" type="button" class="p-2 hover:bg-surface-container text-primary"><span class="material-symbols-outlined text-[18px]">my_location</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table (5 cols) -->
+      <div id="tabla-distritos" class="lg:col-span-5 bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-5 shadow-sm flex flex-col h-[640px]">
+        <div class="flex justify-between items-center mb-3">
+          <div>
+            <h2 class="text-lg font-semibold text-on-surface">Distritos Priorizados</h2>
+            <p class="text-xs text-on-surface-variant">Toca un distrito para abrir su detalle</p>
+          </div>
+        </div>
+
+        <div class="flex gap-2 mb-3">
+          <input id="district-search" type="text" placeholder="Buscar distrito..." class="flex-1 px-3 py-1.5 text-xs bg-surface-container-low border border-outline-variant rounded-lg focus:border-primary focus:ring-primary" />
+          <select id="risk-filter" class="px-2.5 py-1.5 text-xs bg-surface-container-low border border-outline-variant rounded-lg focus:border-primary focus:ring-primary">
+            <option value="all">Todos</option>
+            <option value="alto">Alto</option>
+            <option value="medio">Medio</option>
+            <option value="bajo">Bajo</option>
+          </select>
+        </div>
+
+        <div class="flex-1 overflow-y-auto border border-outline-variant/30 rounded-lg vq-scroll">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-surface-container sticky top-0 z-10 text-[11px] text-on-surface-variant uppercase tracking-wider font-semibold">
+              <tr>
+                <th class="py-3 px-3">Distrito</th>
+                <th class="py-3 px-2 text-center">Estado</th>
+                <th class="py-3 px-2 text-center text-error">Rojo</th>
+                <th class="py-3 px-2 text-center text-amber-600">Amarillo</th>
+                <th class="py-3 px-2 text-center text-emerald-600">Verde</th>
+                <th class="py-3 px-3 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody id="priority-table-body" class="divide-y divide-outline-variant/20 text-xs"></tbody>
+          </table>
+        </div>
+
+        <div class="mt-3 text-xs text-on-surface-variant">
+          <span id="table-showing-count">--</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Slide-over Detail Panel -->
+  <div id="detail-panel-backdrop" class="fixed inset-0 z-[1000] hidden opacity-0 vq-detail-backdrop"></div>
+  <aside id="detail-panel" class="fixed top-0 right-0 z-[1010] h-full w-full sm:w-[500px] bg-surface-container-low border-l border-outline-variant shadow-2xl flex flex-col vq-detail-panel is-closed">
+    <div class="bg-surface px-5 py-3.5 border-b border-outline-variant flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary">location_city</span>
+        <span class="font-bold text-sm text-on-background">Detalle de Distrito</span>
+      </div>
+      <button id="close-detail-panel" type="button" class="p-1.5 rounded-lg hover:bg-surface-container text-on-surface-variant">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <div id="detail-panel-content" class="flex-1 overflow-y-auto p-5 space-y-4 vq-scroll"></div>
+  </aside>
+
+  <footer class="bg-surface border-t border-outline-variant/40 py-4 px-6 text-xs text-on-surface-variant mt-auto">
+    <div class="max-w-[1440px] mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
+      <p>VectorIQ · Sistema de Inteligencia Sanitaria para la Prevención del Dengue en Lima Metropolitana</p>
+      <p>Firebase Hosting: <code>gdp-event-rhgdh4.web.app</code></p>
+    </div>
+  </footer>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
