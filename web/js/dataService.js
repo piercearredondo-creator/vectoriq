@@ -161,7 +161,7 @@ export async function fetchLiveClimate() {
   }
 }
 
-async function fetchLiveQuadrants() {
+export async function fetchLiveQuadrants() {
   if (!VECTORIQ_CONFIG.DETECTOR_URL) return [];
   try {
     const res = await fetch(`${VECTORIQ_CONFIG.DETECTOR_URL}/api/v1/map/quadrants`, { cache: 'no-store' });
@@ -181,6 +181,39 @@ async function fetchLiveQuadrants() {
   } catch {
     return [];
   }
+}
+
+export async function classifyAudioReport({ file, lat, lng, district, ubigeo, riskLevel = null }) {
+  const FB_VER = '11.0.2';
+  const [{ initializeApp, getApps }, { getAuth, signInAnonymously }] = await Promise.all([
+    import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app.js`),
+    import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-auth.js`),
+  ]);
+
+  const app = getApps().length ? getApps()[0] : initializeApp(VECTORIQ_CONFIG.FIREBASE_WEB_CONFIG);
+  const auth = getAuth(app);
+  if (!auth.currentUser) await signInAnonymously(auth);
+  const token = await auth.currentUser.getIdToken();
+
+  const form = new FormData();
+  form.append('file', file);
+  form.append('lat', String(lat));
+  form.append('lng', String(lng));
+  form.append('district', district);
+  form.append('ubigeo', ubigeo);
+  if (riskLevel) form.append('risk_level', riskLevel);
+
+  const res = await fetch(`${VECTORIQ_CONFIG.DETECTOR_URL}/api/v1/audio/classify`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(payload.detail || `Error del detector (HTTP ${res.status})`);
+  }
+  return payload;
 }
 
 /**

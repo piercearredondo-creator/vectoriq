@@ -1,5 +1,12 @@
 import { SEMAFORO } from './config.js';
-import { loadDashboardData, getHorizonForecast, sortDistrictsForPriority, exportDistrictsCsv } from './dataService.js';
+import {
+  loadDashboardData,
+  getHorizonForecast,
+  sortDistrictsForPriority,
+  exportDistrictsCsv,
+  classifyAudioReport,
+  fetchLiveQuadrants,
+} from './dataService.js';
 import { LimaMapRenderer } from './mapRenderer.js';
 import { DistrictDetailPanel } from './detailPanel.js';
 
@@ -52,6 +59,7 @@ async function bootstrap() {
         ? 'Firestore en vivo · Modelo ML (gdp-event-rhgdh4)'
         : 'JSON local · respaldo (gdp-event-rhgdh4)'
     );
+    populateAudioDistrictSelect();
     renderAll();
   } catch (err) {
     const el = document.getElementById('lima-map');
@@ -102,6 +110,135 @@ function bindControls() {
   document.getElementById('map-zoom-in')?.addEventListener('click', () => mapRenderer.zoomIn());
   document.getElementById('map-zoom-out')?.addEventListener('click', () => mapRenderer.zoomOut());
   document.getElementById('map-reset-view')?.addEventListener('click', () => mapRenderer.resetView());
+
+  bindAudioModal();
+}
+
+function populateAudioDistrictSelect() {
+  const sel = document.getElementById('audio-district-select');
+  if (!sel || !state.distritos.length) return;
+  const sorted = [...state.distritos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  sel.innerHTML = sorted.map((d) => `<option value="${d.ubigeo}">${d.nombre} (${d.ubigeo})</option>`).join('');
+  const def = sorted.find((d) => d.ubigeo === '150101') || sorted[0];
+  if (def) {
+    sel.value = def.ubigeo;
+    fillDistrictCoords(def.ubigeo);
+  }
+}
+
+function fillDistrictCoords(ubigeo) {
+  const d = state.distritos.find((x) => x.ubigeo === ubigeo);
+  if (!d) return;
+  const latEl = document.getElementById('audio-lat');
+  const lngEl = document.getElementById('audio-lng');
+  if (latEl) latEl.value = Number(d.centroide?.lat ?? -12.0464).toFixed(4);
+  if (lngEl) lngEl.value = Number(d.centroide?.lng ?? -77.0428).toFixed(4);
+}
+
+function bindAudioModal() {
+  const modal = document.getElementById('audio-modal');
+  const openBtn = document.getElementById('btn-open-audio-modal');
+  const closeBtn = document.getElementById('btn-close-audio-modal');
+  const sel = document.getElementById('audio-district-select');
+  const gpsBtn = document.getElementById('btn-use-gps');
+  const form = document.getElementById('audio-report-form');
+  const resultBox = document.getElementById('audio-result-box');
+  const submitBtn = document.getElementById('btn-submit-audio');
+
+  const closeModal = () => {
+    modal?.classList.add('hidden');
+    modal?.classList.remove('flex');
+  };
+
+  openBtn?.addEventListener('click', () => {
+    modal?.classList.remove('hidden');
+    modal?.classList.add('flex');
+  });
+  closeBtn?.addEventListener('click', closeModal);
+  modal?.addEventListener('click', (e) => {
+    if (e.target === modal) closeModal();
+  });
+
+  sel?.addEventListener('change', (e) => fillDistrictCoords(e.target.value));
+
+  gpsBtn?.addEventListener('click', () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const latEl = document.getElementById('audio-lat');
+      const lngEl = document.getElementById('audio-lng');
+      if (latEl) latEl.value = pos.coords.latitude.toFixed(4);
+      if (lngEl) lngEl.value = pos.coords.longitude.toFixed(4);
+    });
+  });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = document.getElementById('audio-file-input')?.files?.[0];
+    if (!file) return;
+    const ubigeo = sel?.value || '150101';
+    const d = state.distritos.find((x) => x.ubigeo === ubigeo);
+    const lat = Number(document.getElementById('audio-lat')?.value || -12.0464);
+    const lng = Number(document.getElementById('audio-lng')?.value || -77.0428);
+    const riskLevel = d ? getHorizonForecast(d, state.horizon).nivel : null;
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span>Analizando audio...</span>';
+    }
+    if (resultBox) {
+      resultBox.classList.remove('hidden');
+      resultBox.innerHTML = '<p class="text-xs text-on-surface-variant">Clasificando zumbido y consultando recomendación...</p>';
+    }
+
+    try {
+      const res = await classifyAudioReport({
+        file,
+        lat,
+        lng,
+        district: d?.nombre || 'LIMA',
+        ubigeo,
+        riskLevel,
+      });
+
+      const isConfirmedAedes = res.species === 'aedes_aegypti' && res.status === 'confirmed';
+      const badgeCls = isConfirmedAedes
+        ? 'bg-rose-100 text-rose-800'
+        : res.status === 'non_target'
+        ? 'bg-amber-100 text-amber-800'
+        : 'bg-slate-200 text-slate-700';
+
+      if (isConfirmedAedes) {
+        const updatedQuads = await fetchLiveQuadrants();
+        if (updatedQuads.length) state.cuadrantes = updatedQuads;
+        state.showAedesLayer = true;
+        const aedesChk = document.getElementById('aedes-layer-toggle');
+        if (aedesChk) aedesChk.checked = true;
+        renderAll();
+        mapRenderer.focusDistrict(ubigeo);
+      }
+
+      if (resultBox) {
+        resultBox.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-on-surface">${res.species}</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeCls}">${res.status} · ${Math.round((res.confidence || 0) * 100)}%</span>
+          </div>
+          <p class="text-[11px] text-on-surface-variant">Bloques coincidentes: ${res.windows_matched}/${res.windows_total} · Modelo consejo: <strong>${res.advice_model}</strong></p>
+          <p class="text-xs text-on-surface bg-white p-2.5 rounded-lg border border-outline-variant/60 leading-relaxed">${res.advice || ''}</p>
+          ${isConfirmedAedes ? '<p class="text-[11px] font-semibold text-rose-700">Pin de Aedes confirmado guardado en Firestore y actualizado en el mapa.</p>' : ''}
+        `;
+      }
+    } catch (err) {
+      if (resultBox) {
+        resultBox.innerHTML = `<p class="text-xs text-error font-semibold">${err.message}</p>`;
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span class="material-symbols-outlined text-[16px]">upload</span><span>Analizar y reportar</span>';
+      }
+    }
+  });
 }
 
 function startPlay() {

@@ -62,6 +62,10 @@
           <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
           <span id="data-source-label">Conectando a Firestore (gdp-event-rhgdh4)...</span>
         </span>
+        <button id="btn-open-audio-modal" type="button" class="flex items-center space-x-1.5 bg-primary text-on-primary px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-primary-container transition-colors shadow-sm">
+          <span class="material-symbols-outlined text-[18px]">graphic_eq</span>
+          <span>Reportar Audio</span>
+        </button>
         <button id="btn-export-csv" type="button" class="flex items-center space-x-1.5 border border-outline-variant px-3 py-1.5 rounded-lg text-xs font-medium text-on-surface hover:bg-surface-container transition-colors">
           <span class="material-symbols-outlined text-[18px]">download</span>
           <span>Exportar Datos</span>
@@ -247,7 +251,72 @@
         </div>
       </div>
     </div>
+    <!-- Referencia Acústica · Firma en Frecuencia (Hz) -->
+    <section class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-5 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-semibold text-on-surface">Referencia Acústica · Firma en Frecuencia (Hz)</h2>
+          <p class="text-xs text-on-surface-variant">Comparación de espectrograma usada por el modelo acústico: <strong>Aedes aegypti</strong> (~500–650 Hz fundamental y armónico ~1,150 Hz) frente a <strong>Culex</strong>.</p>
+        </div>
+        <span class="text-[11px] font-mono bg-surface-container px-2.5 py-1 rounded-full text-on-surface-variant">200–1,500 Hz · 4.0 s</span>
+      </div>
+      <div class="rounded-lg overflow-hidden border border-outline-variant/40 bg-white">
+        <img src="./assets/espectrograma_referencia.jpg" alt="Espectrogramas de Aedes aegypti y Culex" class="w-full max-w-4xl mx-auto block" />
+      </div>
+    </section>
   </main>
+
+  <!-- Modal: Reportar Audio (WAV/WEBM) -->
+  <div id="audio-modal" class="fixed inset-0 z-[1050] hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-surface-container-lowest border border-outline-variant rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="bg-surface px-5 py-3.5 border-b border-outline-variant flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-primary">graphic_eq</span>
+          <span class="font-bold text-sm text-on-background">Analizar y Reportar Audio (WAV / WEBM)</span>
+        </div>
+        <button id="btn-close-audio-modal" type="button" class="p-1 rounded-lg hover:bg-surface-container text-on-surface-variant">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <form id="audio-report-form" class="p-5 space-y-4 text-xs">
+        <div>
+          <label class="block font-semibold text-on-surface mb-1">1. Archivo de audio (~4 s, máx. 5 MB)</label>
+          <input id="audio-file-input" type="file" accept=".wav,.webm,audio/*" required class="block w-full text-xs text-on-surface-variant file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-primary/10 file:text-primary file:font-semibold hover:file:bg-primary/20 border border-outline-variant rounded-lg p-1.5" />
+        </div>
+
+        <div>
+          <label class="block font-semibold text-on-surface mb-1">2. Distrito del reporte</label>
+          <select id="audio-district-select" required class="w-full px-3 py-2 text-xs bg-surface-container-low border border-outline-variant rounded-lg focus:border-primary focus:ring-primary"></select>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2 items-end">
+          <div class="col-span-4">
+            <label class="block text-[11px] text-on-surface-variant mb-1">Latitud</label>
+            <input id="audio-lat" type="number" step="0.0001" required class="w-full px-2.5 py-1.5 text-xs bg-surface-container-low border border-outline-variant rounded-lg tabular-nums" />
+          </div>
+          <div class="col-span-4">
+            <label class="block text-[11px] text-on-surface-variant mb-1">Longitud</label>
+            <input id="audio-lng" type="number" step="0.0001" required class="w-full px-2.5 py-1.5 text-xs bg-surface-container-low border border-outline-variant rounded-lg tabular-nums" />
+          </div>
+          <div class="col-span-4">
+            <button id="btn-use-gps" type="button" class="w-full px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface hover:bg-surface-container font-medium flex items-center justify-center gap-1">
+              <span class="material-symbols-outlined text-[15px] text-primary">my_location</span>
+              <span>Usar GPS</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btn-submit-audio" type="submit" class="px-4 py-2 rounded-lg bg-primary text-on-primary font-semibold hover:bg-primary-container transition-colors flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">upload</span>
+            <span>Analizar y reportar</span>
+          </button>
+        </div>
+
+        <div id="audio-result-box" class="hidden rounded-xl border border-outline-variant bg-surface-container-low p-3.5 space-y-2"></div>
+      </form>
+    </div>
+  </div>
 
   <!-- Slide-over Detail Panel -->
   <div id="detail-panel-backdrop" class="fixed inset-0 z-[1000] hidden opacity-0 vq-detail-backdrop"></div>
