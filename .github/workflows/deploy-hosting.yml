@@ -1,0 +1,30 @@
+name: Deploy Panel Web to Firebase Hosting
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'web/**'
+      - '.github/workflows/deploy-hosting.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy_live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inject optional firebase-config.js from secret
+        if: ${{ secrets.FIREBASE_WEB_CONFIG_JS != '' }}
+        env:
+          FIREBASE_WEB_CONFIG_JS: ${{ secrets.FIREBASE_WEB_CONFIG_JS }}
+        run: printf '%s\n' "$FIREBASE_WEB_CONFIG_JS" > web/js/firebase-config.js
+
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GDP_EVENT_RHGDH4 }}
+          channelId: live
+          projectId: gdp-event-rhgdh4
+          entryPoint: ./web
