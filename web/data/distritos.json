@@ -213,7 +213,7 @@
       "sigla": "SMP",
       "zona": "Lima Norte",
       "cuenca": "Rímac",
-      "centroide": { "lat": -12.007, "lng": -77.078 },
+      "centroide": { "lat": -12.020, "lng": -77.090 },
       "poblacion": 782075,
       "alerta_inundacion": true,
       "alerta_inundacion_detalle": {
