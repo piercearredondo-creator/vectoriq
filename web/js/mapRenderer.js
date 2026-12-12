@@ -1,0 +1,227 @@
+import { VECTORIQ_CONFIG, SEMAFORO } from './config.js';
+import { getHorizonForecast } from './dataService.js';
+
+export class LimaMapRenderer {
+  constructor(containerId, { onSelectDistrict, onSelectQuadrant } = {}) {
+    this.containerId = containerId;
+    this.onSelectDistrict = onSelectDistrict || (() => {});
+    this.onSelectQuadrant = onSelectQuadrant || (() => {});
+    this.map = null;
+    this.districtsLayer = null;
+    this.quadrantsLayer = null;
+    this.markerByUbigeo = new Map();
+    this.mode = 'leaflet';
+  }
+
+  init() {
+    const el = document.getElementById(this.containerId);
+    if (!el) return;
+
+    if (typeof window.L === 'undefined') {
+      this.mode = 'svg-fallback';
+      return;
+    }
+
+    this.mode = 'leaflet';
+    this.map = window.L.map(this.containerId, {
+      center: VECTORIQ_CONFIG.MAP.center,
+      zoom: VECTORIQ_CONFIG.MAP.zoom,
+      minZoom: VECTORIQ_CONFIG.MAP.minZoom,
+      maxZoom: VECTORIQ_CONFIG.MAP.maxZoom,
+      zoomControl: false,
+    });
+
+    window.L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      subdomains: 'abcd',
+      maxZoom: 19,
+    }).addTo(this.map);
+
+    this.map.createPane('districtsPane');
+    this.map.getPane('districtsPane').style.zIndex = 410;
+
+    this.map.createPane('aedesQuadrantsPane');
+    this.map.getPane('aedesQuadrantsPane').style.zIndex = 460;
+
+    this.districtsLayer = window.L.layerGroup().addTo(this.map);
+    this.quadrantsLayer = window.L.layerGroup().addTo(this.map);
+  }
+
+  render(state) {
+    if (this.mode === 'leaflet' && this.map) {
+      this._renderLeaflet(state);
+    } else {
+      this._renderSvgFallback(state);
+    }
+  }
+
+  _renderLeaflet({ distritos, cuadrantes, horizon, showFloodLayer, showAedesLayer, selectedUbigeo, riskFilter }) {
+    this.districtsLayer.clearLayers();
+    this.quadrantsLayer.clearLayers();
+    this.markerByUbigeo.clear();
+
+    for (const d of distritos) {
+      const f = getHorizonForecast(d, horizon);
+      if (riskFilter && riskFilter !== 'all' && f.nivel !== riskFilter) continue;
+
+      const meta = SEMAFORO[f.nivel] || SEMAFORO.bajo;
+      const { lat, lng } = d.centroide;
+      const isSelected = d.ubigeo === selectedUbigeo;
+      const radiusMeters = Math.max(1200, Math.min(3200, 1000 + Math.sqrt(f.q50) * 280));
+
+      const circle = window.L.circle([lat, lng], {
+        pane: 'districtsPane',
+        radius: radiusMeters,
+        color: isSelected ? '#0f766e' : meta.strokeColor,
+        weight: isSelected ? 3 : d.alerta_inundacion && showFloodLayer ? 2 : 1.2,
+        dashArray: d.alerta_inundacion && showFloodLayer ? '5 4' : null,
+        fillColor: meta.fillColor,
+        fillOpacity: isSelected ? 0.35 : 0.22,
+      });
+
+      const size = f.nivel === 'alto' ? 28 : f.nivel === 'medio' ? 25 : 22;
+      const pulse = f.nivel === 'alto' ? `<span class="vq-pin-pulse" style="background:${meta.fillColor};"></span>` : '';
+      const flood = d.alerta_inundacion && showFloodLayer
+        ? `<span class="vq-flood-chip"><span class="material-symbols-outlined" style="font-size:12px;">water_drop</span></span>`
+        : '';
+
+      const marker = window.L.marker([lat, lng], {
+        pane: 'districtsPane',
+        icon: window.L.divIcon({
+          className: '',
+          html: `<div class="vq-district-pin ${isSelected ? 'is-selected' : ''}" style="width:${size}px;height:${size}px;">${pulse}<div class="vq-pin-badge" style="width:${size}px;height:${size}px;background:${meta.color};">${d.sigla}</div>${flood}</div>`,
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+        }),
+      });
+
+      const tooltip = `
+        <div class="min-w-[200px]">
+          <p class="font-bold text-xs text-slate-900">${d.nombre}</p>
+          <p class="text-[11px] font-bold mt-0.5" style="color:${meta.color};">${meta.label}${d.alerta_inundacion ? ' · Alerta de Lluvias' : ''}</p>
+          <div class="mt-1.5 pt-1.5 border-t border-slate-100 text-[11px] text-slate-600 flex justify-between">
+            <span>Casos esperados:</span>
+            <strong class="text-slate-900">${f.q50} casos (${f.q10}–${f.q90})</strong>
+          </div>
+        </div>
+      `;
+
+      circle.bindTooltip(tooltip, { className: 'vq-leaflet-tooltip', sticky: true });
+      marker.bindTooltip(tooltip, { className: 'vq-leaflet-tooltip', offset: [0, -10] });
+
+      circle.on('click', () => this.onSelectDistrict(d.ubigeo));
+      marker.on('click', () => this.onSelectDistrict(d.ubigeo));
+
+      circle.addTo(this.districtsLayer);
+      marker.addTo(this.districtsLayer);
+      this.markerByUbigeo.set(d.ubigeo, { lat, lng });
+    }
+
+    if (showAedesLayer) {
+      const half = 0.0022;
+      for (const q of cuadrantes) {
+        const rect = window.L.rectangle(
+          [
+            [q.lat - half, q.lng - half],
+            [q.lat + half, q.lng + half],
+          ],
+          {
+            pane: 'aedesQuadrantsPane',
+            color: '#991b1b',
+            weight: 2,
+            fillColor: '#e11d48',
+            fillOpacity: 0.48,
+          }
+        );
+
+        const dot = window.L.circleMarker([q.lat, q.lng], {
+          pane: 'aedesQuadrantsPane',
+          radius: 5,
+          color: '#ffffff',
+          weight: 1.5,
+          fillColor: '#be123c',
+          fillOpacity: 1,
+        });
+
+        const quadTooltip = `
+          <div class="min-w-[200px]">
+            <p class="font-bold text-xs text-rose-800">Aedes confirmado (acústico)</p>
+            <p class="text-[11px] text-slate-700 mt-0.5">${q.district} · ${q.sector || ''}</p>
+            <div class="mt-1.5 pt-1.5 border-t border-slate-100 text-[11px] text-slate-600 space-y-0.5">
+              <div class="flex justify-between"><span>Cuadrante (~110 m):</span><strong class="font-mono">${q.lat.toFixed(3)}, ${q.lng.toFixed(3)}</strong></div>
+              <div class="flex justify-between"><span>Detecciones:</span><strong class="text-rose-700">${q.count}</strong></div>
+            </div>
+          </div>
+        `;
+
+        rect.bindTooltip(quadTooltip, { className: 'vq-leaflet-tooltip' });
+        dot.bindTooltip(quadTooltip, { className: 'vq-leaflet-tooltip' });
+
+        const onClick = (e) => {
+          window.L.DomEvent.stopPropagation(e);
+          this.onSelectQuadrant(q);
+        };
+        rect.on('click', onClick);
+        dot.on('click', onClick);
+
+        rect.addTo(this.quadrantsLayer);
+        dot.addTo(this.quadrantsLayer);
+      }
+    }
+  }
+
+  focusDistrict(ubigeo) {
+    if (this.mode !== 'leaflet' || !this.map) return;
+    const coords = this.markerByUbigeo.get(ubigeo);
+    if (coords) {
+      this.map.flyTo([coords.lat, coords.lng], Math.max(this.map.getZoom(), 13), { duration: 0.5 });
+    }
+  }
+
+  resetView() {
+    if (this.mode === 'leaflet' && this.map) {
+      this.map.flyTo(VECTORIQ_CONFIG.MAP.center, VECTORIQ_CONFIG.MAP.zoom, { duration: 0.45 });
+    }
+  }
+
+  zoomIn() {
+    if (this.mode === 'leaflet' && this.map) this.map.zoomIn();
+  }
+
+  zoomOut() {
+    if (this.mode === 'leaflet' && this.map) this.map.zoomOut();
+  }
+
+  _renderSvgFallback({ distritos, cuadrantes, horizon, showFloodLayer, showAedesLayer, selectedUbigeo }) {
+    const container = document.getElementById(this.containerId);
+    if (!container) return;
+    const minLat = -12.30, maxLat = -11.82, minLng = -77.15, maxLng = -76.68, W = 720, H = 520;
+    const project = (lat, lng) => ({
+      x: ((lng - minLng) / (maxLng - minLng)) * (W - 80) + 40,
+      y: ((maxLat - lat) / (maxLat - minLat)) * (H - 60) + 30,
+    });
+
+    const nodes = distritos
+      .map((d) => {
+        const f = getHorizonForecast(d, horizon);
+        const meta = SEMAFORO[f.nivel] || SEMAFORO.bajo;
+        const { x, y } = project(d.centroide.lat, d.centroide.lng);
+        const sel = d.ubigeo === selectedUbigeo;
+        return `<g class="cursor-pointer" data-ubigeo="${d.ubigeo}"><circle cx="${x}" cy="${y}" r="18" fill="${meta.fillColor}" fill-opacity="${sel ? 0.35 : 0.16}" /><circle cx="${x}" cy="${y}" r="12" fill="${meta.color}" stroke="#fff" stroke-width="2" /><text x="${x}" y="${y + 3}" text-anchor="middle" fill="#fff" font-size="8" font-weight="700">${d.sigla}</text>${d.alerta_inundacion && showFloodLayer ? `<circle cx="${x + 10}" cy="${y - 10}" r="4" fill="#0284c7" stroke="#fff" />` : ''}</g>`;
+      })
+      .join('');
+
+    const quads = showAedesLayer
+      ? cuadrantes
+          .map((q) => {
+            const { x, y } = project(q.lat, q.lng);
+            return `<rect class="cursor-pointer" data-quad-ubigeo="${q.ubigeo}" x="${x - 5}" y="${y - 5}" width="10" height="10" rx="2" fill="#e11d48" stroke="#fff" stroke-width="1.5" />`;
+          })
+          .join('')
+      : '';
+
+    container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-full bg-slate-50">${nodes}${quads}</svg>`;
+    container.querySelectorAll('[data-ubigeo]').forEach((n) => n.addEventListener('click', () => this.onSelectDistrict(n.dataset.ubigeo)));
+    container.querySelectorAll('[data-quad-ubigeo]').forEach((n) => n.addEventListener('click', () => this.onSelectDistrict(n.dataset.quadUbigeo)));
+  }
+}
