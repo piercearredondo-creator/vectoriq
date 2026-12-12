@@ -150,3 +150,8 @@ body {
   background-color: rgba(15, 118, 110, 0.08) !important;
   box-shadow: inset 3px 0 0 #0f766e;
 }
+
+/* Al hacer clic en un distrito, el navegador dibujaba un rectángulo de foco: se quita. */
+.leaflet-container path.leaflet-interactive:focus {
+  outline: none;
+}

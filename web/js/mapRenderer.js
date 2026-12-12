@@ -33,6 +33,9 @@ export class LimaMapRenderer {
 
     this._addBaseLayer();
 
+    this.map.createPane('limitesPane');
+    this.map.getPane('limitesPane').style.zIndex = 405;
+
     this.map.createPane('districtsPane');
     this.map.getPane('districtsPane').style.zIndex = 410;
 
@@ -41,6 +44,15 @@ export class LimaMapRenderer {
 
     this.districtsLayer = window.L.layerGroup().addTo(this.map);
     this.quadrantsLayer = window.L.layerGroup().addTo(this.map);
+
+    // Límites de los 43 distritos de Lima (IGN). Cada distrito se pinta entero con su nivel.
+    fetch(VECTORIQ_CONFIG.LOCAL_PATHS.limitesDistritos)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((geo) => {
+        this.limites = geo;
+        if (this.lastState) this.render(this.lastState);
+      })
+      .catch(() => {});
   }
 
   // Fondo: Google Maps si hay clave en maps-config.js (no se sube a GitHub); si no, OpenStreetMap.
@@ -79,6 +91,7 @@ export class LimaMapRenderer {
   }
 
   render(state) {
+    this.lastState = state;
     if (this.mode === 'leaflet' && this.map) {
       this._renderLeaflet(state);
     } else {
@@ -90,6 +103,8 @@ export class LimaMapRenderer {
     this.districtsLayer.clearLayers();
     this.quadrantsLayer.clearLayers();
     this.markerByUbigeo.clear();
+
+    const conLimite = this._renderLimites({ distritos, horizon, selectedUbigeo, riskFilter });
 
     for (const d of distritos) {
       const f = getHorizonForecast(d, horizon);
@@ -143,7 +158,7 @@ export class LimaMapRenderer {
       circle.on('click', () => this.onSelectDistrict(d.ubigeo));
       marker.on('click', () => this.onSelectDistrict(d.ubigeo));
 
-      circle.addTo(this.districtsLayer);
+      if (!conLimite.has(d.ubigeo)) circle.addTo(this.districtsLayer);
       marker.addTo(this.districtsLayer);
       this.markerByUbigeo.set(d.ubigeo, { lat, lng });
     }
@@ -201,8 +216,51 @@ export class LimaMapRenderer {
     }
   }
 
+  // Un polígono por distrito con el color de su pronóstico; gris claro si aún no hay dato.
+  _renderLimites({ distritos, horizon, selectedUbigeo, riskFilter }) {
+    const dibujados = new Set();
+    if (!this.limites) return dibujados;
+    const porDistrito = new Map(distritos.map((d) => [d.ubigeo, d]));
+
+    for (const feature of this.limites.features || []) {
+      const { ubigeo, nombre } = feature.properties;
+      const d = porDistrito.get(ubigeo);
+      const f = d ? getHorizonForecast(d, horizon) : null;
+      const filtrado = riskFilter && riskFilter !== 'all' && (!f || f.nivel !== riskFilter);
+      const meta = f && !filtrado ? SEMAFORO[f.nivel] || SEMAFORO.bajo : null;
+      const isSelected = ubigeo === selectedUbigeo;
+
+      const layer = window.L.geoJSON(feature, {
+        pane: 'limitesPane',
+        style: {
+          color: isSelected ? '#0f766e' : meta ? meta.strokeColor : '#64748b',
+          weight: isSelected ? 3 : meta ? 1 : 1.2,
+          dashArray: meta ? null : '4 3',
+          fillColor: meta ? meta.fillColor : '#cbd5e1',
+          fillOpacity: meta ? (isSelected ? 0.5 : 0.35) : 0.18,
+        },
+      });
+
+      const detalle = meta ? `${meta.label} · ${f.q50} casos esperados (${f.q10}–${f.q90})` : 'Sin pronóstico todavía';
+      layer.bindTooltip(
+        `<div class="min-w-[180px]"><p class="font-bold text-xs text-slate-900">${d ? d.nombre : nombre}</p><p class="text-[11px] font-bold mt-0.5" style="color:${meta ? meta.color : '#64748b'};">${detalle}</p></div>`,
+        { className: 'vq-leaflet-tooltip', sticky: true }
+      );
+      if (d) layer.on('click', () => this.onSelectDistrict(ubigeo));
+      layer.addTo(this.districtsLayer);
+      dibujados.add(ubigeo);
+    }
+    return dibujados;
+  }
+
   focusDistrict(ubigeo) {
     if (this.mode !== 'leaflet' || !this.map) return;
+    // Encuadra el distrito completo si tenemos su límite.
+    const limite = this.limites?.features?.find((f) => f.properties.ubigeo === ubigeo);
+    if (limite) {
+      this.map.flyToBounds(window.L.geoJSON(limite).getBounds(), { padding: [24, 24], duration: 0.5 });
+      return;
+    }
     const coords = this.markerByUbigeo.get(ubigeo);
     if (coords) {
       this.map.flyTo([coords.lat, coords.lng], Math.max(this.map.getZoom(), 13), { duration: 0.5 });

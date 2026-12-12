@@ -11,6 +11,7 @@ export const VECTORIQ_CONFIG = {
   LOCAL_PATHS: {
     distritos: './data/distritos.json',
     cuadrantesAedes: './data/cuadrantes_aedes.json',
+    limitesDistritos: './data/lima_distritos.geojson', // 43 distritos de Lima (IGN)
   },
 
   FIRESTORE_COLLECTIONS: {
